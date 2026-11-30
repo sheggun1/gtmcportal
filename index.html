@@ -3394,6 +3394,7 @@ async function renderClassTeacher() {
   const subjects = await loadSubjects(CLASS_NAME);
   q('ctSubject').innerHTML = subjects.map(s => `<option>${esc(s)}</option>`).join('');
   await ctLoadStudents();
+  if (window.GTMC_INSTALL_ASSIGNMENT_PANELS) window.GTMC_INSTALL_ASSIGNMENT_PANELS();
 }
 
 async function loadTeacherAcademicSummary(){
