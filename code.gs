@@ -1071,7 +1071,7 @@ function addStudent(p, token) {
   const user = requireRole(token, ['admin']);
   const className = p.className || p.class;
   if (!className) throw new Error('Class required');
-  assertClassTeacherOwnClass_(user, className, 'You can only add students to your assigned class.');
+  // Administrator role is required above; teacher class restrictions do not apply.
   if (CLASSES.indexOf(className) === -1) throw new Error('Unknown class: ' + className);
 
   const id = p.student_id || ('STU' + Date.now());
