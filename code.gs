@@ -187,7 +187,7 @@ function route(action, p) {
       throw new Error('Bursar accounts are restricted to student directory and financial functions.');
     }
     if (!hasRole_(sessionUser, 'admin') && hasRole_(sessionUser, 'registrar') &&
-        ['me','getClasses','getStudents','addStudent','addStudentsBulk','deleteStudent','findStudentMatches','copyStudentFromClass','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'].indexOf(action) === -1) {
+        ['me','getClasses','getStudents','findStudentMatches','copyStudentFromClass','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'].indexOf(action) === -1) {
       throw new Error('Registrar accounts are restricted to student admission, registration and directory functions.');
     }
   }
@@ -199,6 +199,7 @@ function route(action, p) {
     case 'adminDecidePasswordRequests': return gtmcAdminDecidePasswordRequests_(p,p.token);
     case 'adminSavePasswordSupportWhatsApp': return gtmcAdminSavePasswordSupportWhatsApp_(p,p.token);
     case 'adminSaveLoginAppearance': return gtmcSaveLoginAppearance_(p, p.token);
+    case 'adminUploadLoginSlide': return gtmcAdminUploadLoginSlide_(p,p.token);
     case 'login':               return login(p.email, p.password, p.sessionMeta);
     case 'me':                  return verifyToken(p.token);
     case 'logout':               return logoutSession_(p.token);
@@ -357,10 +358,36 @@ const GTMC_LOGIN_APPEARANCE_DEFAULTS_ = {
   description: 'A secure digital platform for students, parents, teachers and administrators.',
   footer: 'Ado-Ekiti, Ekiti State'
 };
+
+function gtmcAdminUploadLoginSlide_(p,token){
+  const admin=requireRole(token,['admin']);
+  const mime=String(p.mimeType||'');
+  if(['image/jpeg','image/png','image/webp'].indexOf(mime)<0)throw new Error('Only JPG, PNG or WebP images are allowed.');
+  const data=String(p.fileBase64||'');
+  if(!data||data.length>5600000)throw new Error('Image is too large. Maximum size is 4 MB.');
+  const name=String(p.fileName||'Login slide').replace(/[\\\\/:*?"<>|]/g,'_').slice(0,100);
+  const folderName='GTMC Login Slideshow';
+  const folders=DriveApp.getFoldersByName(folderName);
+  const folder=folders.hasNext()?folders.next():DriveApp.createFolder(folderName);
+  const blob=Utilities.newBlob(Utilities.base64Decode(data),mime,name);
+  const file=folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);
+  const url='https://drive.google.com/uc?export=view&id='+file.getId();
+  const props=PropertiesService.getScriptProperties();let saved={};
+  try{saved=JSON.parse(props.getProperty('GTMC_LOGIN_APPEARANCE')||'{}')||{};}catch(e){}
+  const slides=Array.isArray(saved.slides)?saved.slides:[];
+  if(slides.length>=6){file.setTrashed(true);throw new Error('A maximum of 6 slideshow pictures is allowed.');}
+  slides.push({id:file.getId(),name:name,url:url});saved.slides=slides;
+  props.setProperty('GTMC_LOGIN_APPEARANCE',JSON.stringify(saved));
+  logAudit(admin.email,'adminUploadLoginSlide',{fileId:file.getId(),name:name});
+  return {success:true,slides:slides};
+}
+
 function gtmcGetLoginAppearance_() {
   let saved = {};
   try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty('GTMC_LOGIN_APPEARANCE') || '{}') || {}; } catch (e) {}
   const result = Object.assign({}, GTMC_LOGIN_APPEARANCE_DEFAULTS_);
+  if(Array.isArray(saved.slides))result.slides=saved.slides;
   Object.keys(result).forEach(function (key) {
     if (Object.prototype.hasOwnProperty.call(saved, key)) result[key] = saved[key];
   });
@@ -1039,7 +1066,7 @@ function getStudents(className, token) {
 }
 
 function addStudent(p, token) {
-  const user = requireRole(token, ['admin', 'class_teacher', 'registrar']);
+  const user = requireRole(token, ['admin']);
   const className = p.className || p.class;
   if (!className) throw new Error('Class required');
   assertClassTeacherOwnClass_(user, className, 'You can only add students to your assigned class.');
@@ -1065,7 +1092,7 @@ function addStudent(p, token) {
 }
 
 function addStudentsBulk(p, token) {
-  const user = requireRole(token, ['admin', 'class_teacher', 'registrar']);
+  const user = requireRole(token, ['admin']);
   const className = p.className || p.class;
   if (!className) throw new Error('Class required');
   assertClassTeacherOwnClass_(user, className, 'You can only add students to your assigned class.');
@@ -1149,7 +1176,7 @@ function addStudentsBulk(p, token) {
 }
 
 function deleteStudent(studentId, token) {
-  const user = requireRole(token, ['admin', 'class_teacher', 'registrar']);
+  const user = requireRole(token, ['admin']);
   const studentsSheet = getSheet('Students');
   const students = sheetToObjects(studentsSheet);
   const target = students.find(function (s) { return String(s.student_id) === String(studentId); });
