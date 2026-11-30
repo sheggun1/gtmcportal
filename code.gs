@@ -355,7 +355,8 @@ const GTMC_LOGIN_APPEARANCE_DEFAULTS_ = {
   motto: 'Jesus, Our Teacher',
   headline: 'Learning. Progress. Excellence.',
   description: 'A secure digital platform for students, parents, teachers and administrators.',
-  footer: 'Ado-Ekiti, Ekiti State'
+  footer: 'Ado-Ekiti, Ekiti State',
+  resultTutorialUrl: ''
 };
 function gtmcGetLoginAppearance_() {
   let saved = {};
@@ -389,7 +390,13 @@ function gtmcSaveLoginAppearance_(p, token) {
     motto: cleanText(input.motto, defaults.motto, 100),
     headline: cleanText(input.headline, defaults.headline, 100),
     description: cleanText(input.description, defaults.description, 220),
-    footer: cleanText(input.footer, defaults.footer, 100)
+    footer: cleanText(input.footer, defaults.footer, 100),
+    resultTutorialUrl: (function(value) {
+      const url = String(value == null ? '' : value).trim();
+      if (!url) return '';
+      if (url.length > 500 || !/^https?:\\/\\/(?:www\\.)?(?:youtube\\.com\\/(?:watch\\?v=[A-Za-z0-9_-]{6,}|embed\\/[A-Za-z0-9_-]{6,}|shorts\\/[A-Za-z0-9_-]{6,})|youtu\\.be\\/[A-Za-z0-9_-]{6,})(?:[?&][^\\s]*)?$/i.test(url)) throw new Error('Enter a valid YouTube video link (youtube.com or youtu.be).');
+      return url;
+    })(input.resultTutorialUrl)
   };
   PropertiesService.getScriptProperties().setProperty('GTMC_LOGIN_APPEARANCE', JSON.stringify(next));
   logAudit(admin.email, 'adminSaveLoginAppearance', { template: next.template, backgroundImage: next.backgroundImage });
