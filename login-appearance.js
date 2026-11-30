@@ -36,7 +36,31 @@ function render(config){
  view.innerHTML=masthead+'<div class="gtmc-login-shell">'+brand+'<section class="gtmc-login-formside">'+form+'</section></div>'; const brandBox=view.querySelector('.gtmc-login-brand'); if(brandBox){const tutorial=document.createElement('a');tutorial.id='gtmcLoginTutorial';tutorial.className='gtmc-login-tutorial';tutorial.textContent='▶ Portal tutorial link coming soon';tutorial.href='#';tutorial.target='_blank';tutorial.rel='noopener noreferrer';brandBox.appendChild(tutorial);} loadTutorialLink(); startLoginSlides();
 }
 let loginSlideTimer=null;
-function startLoginSlides(){if(loginSlideTimer)clearInterval(loginSlideTimer);const img=$('loginView')&&$('loginView').querySelector('.gtmc-login-photo');const slides=Array.isArray(current.slides)?current.slides.filter(x=>x&&x.url):[];if(!img||!slides.length)return;let n=0;img.src=slides[0].url;if(slides.length>1)loginSlideTimer=setInterval(function(){n=(n+1)%slides.length;img.src=slides[n].url;},5000);}
+function startLoginSlides(){
+ if(loginSlideTimer)clearInterval(loginSlideTimer);
+ const img=$('loginView')&&$('loginView').querySelector('.gtmc-login-photo');
+ const slides=Array.isArray(current.slides)?current.slides.filter(x=>x&&(x.id||x.url)):[];
+ if(!img||!slides.length)return;
+ let n=0;
+ function showSlide(index){
+  const slide=slides[index],id=String(slide.id||'').trim();
+  const candidates=[];
+  if(id)candidates.push('https://lh3.googleusercontent.com/d/'+encodeURIComponent(id));
+  if(id)candidates.push('https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w1600');
+  if(slide.url)candidates.push(slide.url);
+  let attempt=0;
+  img.onerror=function(){
+   attempt++;
+   if(attempt<candidates.length)img.src=candidates[attempt];
+   else {img.onerror=null;img.style.display='none';}
+  };
+  img.onload=function(){img.style.display='block';};
+  img.style.display='block';
+  if(candidates.length)img.src=candidates[0];
+ }
+ showSlide(n);
+ if(slides.length>1)loginSlideTimer=setInterval(function(){n=(n+1)%slides.length;showSlide(n);},5000);
+}
 async function loadTutorialLink(){const a=$('gtmcLoginTutorial');if(!a)return;try{const d=await window.api('getHomepageSettings');const url=String(d&&d.youtubeUrl||'').trim();if(url&&url.indexOf('http')===0){a.href=url;a.textContent='▶ Watch portal tutorial';}else{a.removeAttribute('href');a.textContent='▶ Portal tutorial link coming soon';}}catch(e){a.removeAttribute('href');}}
 async function fetchAppearance(){render(defaults);try{render(await window.api('getLoginAppearance'));}catch(e){/* Keep the immediately rendered default login if settings cannot be reached. */}}
 function mountPanel(){
