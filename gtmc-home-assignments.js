@@ -57,8 +57,16 @@ function assignmentPanel(role){
  async function load(){const box=$('gaRows');box.innerHTML='<div class="empty">Loading…</div>';try{const rows=await api('getMyAssignments');box.innerHTML=rows.length?rows.map(x=>'<article class="ann-card"><div class="row" style="justify-content:space-between"><b>'+esc(x.title)+'</b><span class="badge info">'+esc(x.className)+'</span></div><div class="sub">By '+esc(x.createdByName)+' · '+(x.dueDate?'Due '+esc(x.dueDate):'No due date')+' · '+esc(new Date(x.createdAt).toLocaleString())+'</div><div class="msg">'+esc(x.instructions).replace(/\n/g,'<br>')+'</div>'+(x.attachmentUrl?'<p><a href="'+esc(x.attachmentUrl)+'" target="_blank" rel="noopener">Open attachment: '+esc(x.attachmentName||'Download file')+'</a></p>':'')+'</article>').join(''):'<div class="empty">No assignments found.</div>';}catch(e){box.textContent=e.message;}}
  $('gaRefresh').onclick=load;
  if(teacher){
-  const select=$('gaClass');const cls=Array.isArray(window.__gtmcClasses)?window.__gtmcClasses:[];const assigned=roles().includes('admin')?cls:cls.filter(c=>{const cName=typeof c==='string'?c:c.class;return String(S.user.class_teacher_class||'').split(/[,;\s]+/).includes(cName)||String(S.user.class||'').split(/[,;\s]+/).includes(cName);});
-  const values=(assigned.length?assigned:cls).map(c=>typeof c==='string'?c:c.class).filter(Boolean);select.innerHTML=values.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+  const select=$('gaClass');
+  (async()=>{
+   try{
+    const cls=await loadClasses();
+    const raw=roles().includes('admin')?cls:(roles().includes('class_teacher')&&!roles().includes('subject_teacher')?[String(S.user.class_teacher_class||'').trim()]:String(S.user.class||'').split(/[,;\\n]/).map(x=>x.trim()).concat(String(S.user.class_teacher_class||'').trim()).filter(Boolean));
+    const allowed=roles().includes('admin')?cls:cls.filter(c=>raw.map(x=>String(x).toLowerCase()).includes(String(c).toLowerCase()));
+    select.innerHTML=allowed.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+    if(!allowed.length)$('gaStatus').textContent='No class/arm is assigned to this account. Contact the administrator.';
+   }catch(e){$('gaStatus').textContent=e.message;}
+  })();
   $('gaSend').onclick=async()=>{const btn=$('gaSend');btn.disabled=true;try{let file={};const f=$('gaFile').files[0];if(f){if(f.size>5*1024*1024)throw new Error('File must be 5 MB or smaller.');file=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve({fileName:f.name,fileMime:f.type||'application/octet-stream',fileBase64:String(rd.result).split(',')[1]});rd.onerror=()=>reject(new Error('Could not read attachment.'));rd.readAsDataURL(f);});}await api('teacherCreateAssignment',Object.assign({className:select.value,title:$('gaTitle').value,instructions:$('gaInstructions').value,dueDate:$('gaDue').value},file));$('gaStatus').textContent='Assignment sent to '+select.value+'.';$('gaTitle').value='';$('gaInstructions').value='';$('gaFile').value='';await load();}catch(e){$('gaStatus').textContent=e.message;}finally{btn.disabled=false;}};
  }
  load();
