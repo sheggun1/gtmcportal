@@ -394,7 +394,7 @@ function gtmcSaveLoginAppearance_(p, token) {
     resultTutorialUrl: (function(value) {
       const url = String(value == null ? '' : value).trim();
       if (!url) return '';
-      if (url.length > 500 || !/^https?:\\/\\/(?:www\\.)?(?:youtube\\.com\\/(?:watch\\?v=[A-Za-z0-9_-]{6,}|embed\\/[A-Za-z0-9_-]{6,}|shorts\\/[A-Za-z0-9_-]{6,})|youtu\\.be\\/[A-Za-z0-9_-]{6,})(?:[?&][^\\s]*)?$/i.test(url)) throw new Error('Enter a valid YouTube video link (youtube.com or youtu.be).');
+      if (url.length > 500 || !/^https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{6,}|embed\/[A-Za-z0-9_-]{6,}|shorts\/[A-Za-z0-9_-]{6,})|youtu\.be\/[A-Za-z0-9_-]{6,})(?:[?&][^\s]*)?$/i.test(url)) throw new Error('Enter a valid YouTube video link (youtube.com or youtu.be).');
       return url;
     })(input.resultTutorialUrl)
   };
