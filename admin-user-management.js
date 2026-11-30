@@ -36,7 +36,7 @@
             <div><label>Student ID (optional)</label><input id="admStudentId" placeholder="Automatic if blank"></div>
           </div>
           <div class="row" style="margin-top:12px"><button class="ok" onclick="gtmcAdminAddStudent()">Add Student</button><button class="sec" onclick="gtmcAdminLoadStudents()">Refresh Register</button></div>
-          <div id="admStudentStatus" class="portal-note"></div>
+          <div id="admStudentStatus" class="portal-note"></div><div style="margin-top:14px"><label>Add several students at once (one per line; optional format: STU001, Student Name)</label><textarea id="admStudentBulkNames" rows="5" placeholder="Student One&#10;STU002, Student Two"></textarea><button class="blue sm" style="margin-top:8px" onclick="gtmcAdminBulkAddStudents()">Add List to Selected Class</button></div>
           <div id="admStudentRows"><div class="empty">Loading student register…</div></div>
         </div>
         <div class="card">
@@ -112,6 +112,12 @@
     var name=q('admStudentName').value.trim(),className=q('admStudentClass').value,student_id=q('admStudentId').value.trim();
     if(!name||!className)return toast('Select a class and enter the student name.','err');
     try{await api('addStudent',{className:className,name:name,student_id:student_id});q('admStudentName').value='';q('admStudentId').value='';q('admStudentStatus').textContent='Student added successfully.';await gtmcAdminLoadStudents();toast('Student added.','ok');}
+    catch(e){q('admStudentStatus').textContent=e.message;toast(e.message,'err');}
+  };
+  window.gtmcAdminBulkAddStudents=async function(){
+    var lines=q('admStudentBulkNames').value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean),className=q('admStudentClass').value;
+    if(!className||!lines.length)return toast('Select a class and enter at least one student name.','err');
+    try{var result=await api('addStudentsBulk',{className:className,lines:lines});q('admStudentBulkNames').value='';q('admStudentStatus').textContent='Added '+(result.count||0)+' students.';await gtmcAdminLoadStudents();toast('Student list added.','ok');}
     catch(e){q('admStudentStatus').textContent=e.message;toast(e.message,'err');}
   };
   window.gtmcAdminRemoveStudent=async function(id){
