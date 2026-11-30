@@ -418,6 +418,8 @@ function gtmcSaveLoginAppearance_(p, token) {
     description: cleanText(input.description, defaults.description, 220),
     footer: cleanText(input.footer, defaults.footer, 100)
   };
+  const previousAppearance=gtmcGetLoginAppearance_();
+  if(Array.isArray(previousAppearance.slides))next.slides=previousAppearance.slides;
   PropertiesService.getScriptProperties().setProperty('GTMC_LOGIN_APPEARANCE', JSON.stringify(next));
   logAudit(admin.email, 'adminSaveLoginAppearance', { template: next.template, backgroundImage: next.backgroundImage });
   return next;
