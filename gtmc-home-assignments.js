@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roles=()=>window.S&&S.user?String(S.user.role||'').split(',').map(x=>x.trim()):[];
-const isAdmin=()=>roles().includes('admin'), isParent=()=>roles().includes('parent'), isStudent=()=>roles().includes('student'), isTeacher=()=>roles().some(x=>['class_teacher','subject_teacher'].includes(x));
+const isAdmin=()=>roles().includes('admin')||(window.hasRole&&window.hasRole('admin')), isParent=()=>roles().includes('parent')||(window.hasRole&&window.hasRole('parent')), isStudent=()=>roles().includes('student')||(window.hasRole&&window.hasRole('student')), isTeacher=()=>roles().some(x=>['class_teacher','subject_teacher'].includes(x))||(window.hasRole&&(window.hasRole('class_teacher')||window.hasRole('subject_teacher')));
 let tickerTimer=null;
 function youtubeEmbed(url){try{const u=new URL(url);let id='';if(u.hostname.includes('youtu.be'))id=u.pathname.split('/').filter(Boolean)[0]||'';else id=u.searchParams.get('v')||((u.pathname.match(/\/embed\/([^/]+)/)||[])[1])||'';return /^[\w-]{11}$/.test(id)?'https://www.youtube-nocookie.com/embed/'+id+'?rel=0':'';}catch(e){return '';}}
 function mountHome(){
@@ -86,6 +86,7 @@ function installPanels(){
  else if(isParent())assignmentPanel('parent');
  else if(isStudent())assignmentPanel('student');
 }
+window.GTMC_INSTALL_ASSIGNMENT_PANELS=installPanels;
 const oldBoot=window.boot;if(typeof oldBoot==='function')window.boot=async function(){tickerMount();const r=await oldBoot.apply(this,arguments);installPanels();loadTicker();return r;};
 const oldLogout=window.logout;if(typeof oldLogout==='function')window.logout=async function(){const r=await oldLogout.apply(this,arguments);showHome();return r;};
 const oldRenderAdmin=window.renderAdmin;if(typeof oldRenderAdmin==='function')window.renderAdmin=async function(){const r=await oldRenderAdmin.apply(this,arguments);installPanels();return r;};
