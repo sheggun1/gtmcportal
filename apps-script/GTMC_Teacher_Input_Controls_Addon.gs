@@ -62,6 +62,8 @@
     if(mode==='global'){
       s.globalClosed=p.closed===true;
       s.globalCloseAt=cleanDate_(p.closeAt);
+      // A school-wide command truly applies to everyone; teachers can be reopened/closed individually afterward.
+      s.overrides={};
     }else if(mode==='teacher'){
       var email=String(p.email||'').trim().toLowerCase();
       if(!email||email.indexOf('@')<1)throw new Error('Select a valid teacher account.');
