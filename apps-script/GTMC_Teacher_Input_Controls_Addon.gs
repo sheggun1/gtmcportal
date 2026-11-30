@@ -8,7 +8,7 @@
   var TEACHER_ROLES=['class_teacher','subject_teacher'];
   var WRITE_ACTIONS={
     addStudent:1,addStudentsBulk:1,deleteStudent:1,copyStudentFromClass:1,saveScore:1,submitScores:1,
-    saveDomainScore:1,saveDomainAssessment:1,saveTeacherRemark:1,savePrincipalRemark:1,
+    saveDomainScore:1,saveDomainAssessment:1,submitDomains:1,saveTeacherRemark:1,savePrincipalRemark:1,
     saveAttendance:1,saveStudentAttendance:1,teacherSaveAttendance:1,teacherSubmitAttendance:1,
     saveAffective:1,savePsychomotor:1,teacherSaveRemark:1
   };
