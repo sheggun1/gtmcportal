@@ -29,6 +29,7 @@ function addAdminPanel(){
  loadControls();
 }
 function toLocal(v){if(!v)return '';const d=new Date(v);if(!isFinite(d.getTime()))return '';return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+function toIso(v){if(!v)return '';const d=new Date(v);if(!isFinite(d.getTime()))throw new Error('Enter a valid closing date and time.');return d.toISOString();}
 async function loadControls(){
  try{const d=await api('adminGetTeacherInputControl');window.__GTMC_TIC=d;
  $('ticGlobal').value=d.settings.globalClosed?'closed':'open';$('ticGlobalAt').value=toLocal(d.settings.globalCloseAt);
@@ -37,8 +38,8 @@ async function loadControls(){
  $('ticGlobalStatus').textContent='Current school-wide setting: '+(d.settings.globalClosed?'Closed':'Open')+(d.settings.globalCloseAt?' · scheduled time '+new Date(d.settings.globalCloseAt).toLocaleString():'');
  }catch(e){$('ticGlobalStatus').textContent='Could not load controls: '+e.message;}
 }
-async function saveGlobal(){const closed=$('ticGlobal').value==='closed',v=$('ticGlobalAt').value;try{await api('adminSaveTeacherInputControl',{mode:'global',closed:closed,closeAt:v||''});$('ticGlobalStatus').textContent='School-wide teacher input control saved.';await loadControls();}catch(e){$('ticGlobalStatus').textContent=e.message;}}
-async function saveTeacher(){const email=$('ticTeacher').value;if(!email)return $('ticTeacherStatusText').textContent='Select a teacher first.';try{await api('adminSaveTeacherInputControl',{mode:'teacher',email:email,status:$('ticTeacherStatus').value,closeAt:$('ticTeacherAt').value||''});$('ticTeacherStatusText').textContent='Individual teacher setting saved.';await loadControls();}catch(e){$('ticTeacherStatusText').textContent=e.message;}}
+async function saveGlobal(){const closed=$('ticGlobal').value==='closed',v=$('ticGlobalAt').value;try{await api('adminSaveTeacherInputControl',{mode:'global',closed:closed,closeAt:toIso(v)});$('ticGlobalStatus').textContent='School-wide teacher input control saved.';await loadControls();}catch(e){$('ticGlobalStatus').textContent=e.message;}}
+async function saveTeacher(){const email=$('ticTeacher').value;if(!email)return $('ticTeacherStatusText').textContent='Select a teacher first.';try{await api('adminSaveTeacherInputControl',{mode:'teacher',email:email,status:$('ticTeacherStatus').value,closeAt:toIso($('ticTeacherAt').value)});$('ticTeacherStatusText').textContent='Individual teacher setting saved.';await loadControls();}catch(e){$('ticTeacherStatusText').textContent=e.message;}}
 async function sendBroadcast(){const b=$('ticSend');b.disabled=true;try{await api('adminSendBroadcast',{title:$('ticNoticeTitle').value,message:$('ticNoticeMessage').value,link:$('ticNoticeLink').value});$('ticNoticeStatus').textContent='Notification sent to all users.';$('ticNoticeMessage').value='';}catch(e){$('ticNoticeStatus').textContent=e.message;}finally{b.disabled=false;}}
 const oldAdmin=window.renderAdmin;if(typeof oldAdmin==='function')window.renderAdmin=async function(){await oldAdmin.apply(this,arguments);addAdminPanel();};
 function start(){injectStyles();if(window.S&&S.user&&hasRole&&hasRole('admin'))addAdminPanel();if(pollTimer)clearInterval(pollTimer);poll();pollTimer=setInterval(poll,45000);}
