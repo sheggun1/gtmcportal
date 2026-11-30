@@ -18,7 +18,7 @@ function showToast(n){
 }
 async function poll(){
  if(typeof api!=='function'||typeof S==='undefined'||!S||!S.token)return;
- try{const rows=await api('getMyNotifications',{limit:30});(rows||[]).filter(n=>String(n.audience||'').toLowerCase()==='all'||String(n.type||'')==='broadcast').reverse().forEach(showToast);}catch(e){/* Notification polling must never block portal use. */}
+ try{const rows=await api('getMyNotifications',{limit:30});(rows||[]).filter(n=>!n.read_at&&(String(n.audience||'').toLowerCase()==='all'||String(n.type||'')==='broadcast')).reverse().forEach(showToast);}catch(e){/* Notification polling must never block portal use. */}
 }
 function addAdminPanel(){
  if(!window.hasRole||!hasRole('admin')||!$('main')||$('gtmcTeacherInputPanel'))return;
