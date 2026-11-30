@@ -16,7 +16,7 @@ function mountHome(){
  $('ghLogin').onclick=showLogin; $('ghEnter').onclick=showLogin; $('ghYear').textContent=new Date().getFullYear();
 }
 function showLogin(){const h=$('gtmcPublicHome');if(h)h.style.display='none';if($('loginView'))$('loginView').style.display='flex';}
-function showHome(){if($('gtmcPublicHome'))$('gtmcPublicHome').style.display='block';if($('loginView'))$('loginView').style.display='none';if($('appView'))$('appView').style.display='none';}
+function showHome(){if($('gtmcPublicHome'))$('gtmcPublicHome').style.display='none';if($('loginView'))$('loginView').style.display='flex';if($('appView'))$('appView').style.display='none';}
 async function loadHomeSettings(){try{const d=await api('getHomepageSettings');if($('ghHeadline'))$('ghHeadline').textContent=d.headline||'Welcome to Greater Tomorrow Model College';if($('ghDescription'))$('ghDescription').textContent=d.description||'';const embed=youtubeEmbed(d.youtubeUrl||'');if($('ghVideoFrame'))$('ghVideoFrame').innerHTML=embed?'<iframe src="'+embed+'" title="GTMC homepage video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>':'<div class="gh-video-placeholder"><strong>YouTube video placeholder</strong><span>The school administrator can add the homepage YouTube link from the portal settings.</span></div>';}catch(e){}}
 function tickerMount(){
  if(!$('appView')||$('gtmcTickerBar'))return;
@@ -43,10 +43,19 @@ async function adminTickerList(){const box=$('gtRows');if(!box)return;try{const 
 function addHomeAdmin(){
  if(!isAdmin()||$('gtmcHomeAdmin'))return;const main=$('main');if(!main)return;
  const p=document.createElement('section');p.id='gtmcHomeAdmin';p.className='panel';p.dataset.panel='gtmcHomeAdmin';
- p.innerHTML='<div class="page-head"><h1>Public Homepage</h1><p>Manage the school welcome text and the YouTube video displayed on the public homepage.</p></div><div class="card"><div><label>Homepage headline</label><input id="ghAdminHeadline" maxlength="140"></div><div style="margin-top:10px"><label>Homepage description</label><textarea id="ghAdminDescription" rows="3" maxlength="500"></textarea></div><div style="margin-top:10px"><label>YouTube video link</label><input id="ghAdminYoutube" type="url" placeholder="Paste the YouTube link here, e.g. https://youtu.be/XXXXXXXXXXX"></div><div class="row" style="margin-top:14px"><button id="ghSaveHome">Save homepage settings</button><button class="sec" id="ghLoadHome">Reload</button></div><div id="ghAdminStatus" class="portal-note">The homepage always displays a clear video placeholder until a link is saved.</div></div></section>';
- main.appendChild(p);addNav('gtmcHomeAdmin','Public Homepage','Settings');
- async function load(){try{const d=await api('getHomepageSettings');$('ghAdminHeadline').value=d.headline||'';$('ghAdminDescription').value=d.description||'';$('ghAdminYoutube').value=d.youtubeUrl||'';}catch(e){$('ghAdminStatus').textContent=e.message;}}
- $('ghLoadHome').onclick=load;$('ghSaveHome').onclick=async()=>{try{await api('adminSaveHomepageSettings',{headline:$('ghAdminHeadline').value,description:$('ghAdminDescription').value,youtubeUrl:$('ghAdminYoutube').value});$('ghAdminStatus').textContent='Homepage settings saved.';await loadHomeSettings();}catch(e){$('ghAdminStatus').textContent=e.message;}};load();
+ p.innerHTML='<div class="page-head"><h1>Login Page Tutorial Link</h1><p>Add a small YouTube tutorial link to the original school login page.</p></div><div class="card"><div><label>YouTube tutorial link</label><input id="ghAdminYoutube" type="url" placeholder="Paste the YouTube link here, e.g. https://youtu.be/XXXXXXXXXXX"></div><div class="row" style="margin-top:14px"><button id="ghSaveHome">Save tutorial link</button><button class="sec" id="ghLoadHome">Reload</button></div><div id="ghAdminStatus" class="portal-note">The login page will show a small placeholder until a link is saved.</div></div>';
+ main.appendChild(p);addNav('gtmcHomeAdmin','Login Tutorial Link','Settings');
+ let saved={headline:'Welcome to Greater Tomorrow Model College',description:'A school community committed to learning, progress and excellence.'};
+ async function load(){try{const d=await api('getHomepageSettings');saved={headline:d.headline||saved.headline,description:d.description||saved.description};$('ghAdminYoutube').value=d.youtubeUrl||'';$('ghAdminStatus').textContent='Current tutorial link loaded.';}catch(e){$('ghAdminStatus').textContent=e.message;}}
+ $('ghLoadHome').onclick=load;$('ghSaveHome').onclick=async()=>{try{await api('adminSaveHomepageSettings',{headline:saved.headline,description:saved.description,youtubeUrl:$('ghAdminYoutube').value});$('ghAdminStatus').textContent='Login page tutorial link saved.';mountLoginTutorial();}catch(e){$('ghAdminStatus').textContent=e.message;}};load();
+}
+function mountLoginTutorial(){
+ const box=$('gtmcLoginTutorial');if(!box)return;
+ box.textContent='Portal tutorial link will appear here';
+ api('getHomepageSettings').then(d=>{
+  const url=String(d&&d.youtubeUrl||'').trim();
+  if(url&&youtubeEmbed(url)){box.innerHTML='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" style="color:#0756a8;text-decoration:underline;font-weight:700">Watch portal tutorial</a>'; }
+ }).catch(()=>{});
 }
 function assignmentPanel(role){
  const main=$('main');if(!main||$('gtmcAssignmentsPanel'))return;
@@ -77,13 +86,13 @@ function installPanels(){
  else if(isParent())assignmentPanel('parent');
  else if(isStudent())assignmentPanel('student');
 }
-const oldBoot=window.boot;if(typeof oldBoot==='function')window.boot=async function(){const h=$('gtmcPublicHome');if(h)h.style.display='none';tickerMount();const r=await oldBoot.apply(this,arguments);installPanels();loadTicker();return r;};
+const oldBoot=window.boot;if(typeof oldBoot==='function')window.boot=async function(){tickerMount();const r=await oldBoot.apply(this,arguments);installPanels();loadTicker();return r;};
 const oldLogout=window.logout;if(typeof oldLogout==='function')window.logout=async function(){const r=await oldLogout.apply(this,arguments);showHome();return r;};
 const oldRenderAdmin=window.renderAdmin;if(typeof oldRenderAdmin==='function')window.renderAdmin=async function(){const r=await oldRenderAdmin.apply(this,arguments);installPanels();return r;};
 const oldRenderCT=window.renderClassTeacher;if(typeof oldRenderCT==='function')window.renderClassTeacher=async function(){const r=await oldRenderCT.apply(this,arguments);installPanels();return r;};
 const oldRenderST=window.renderSubjectTeacher;if(typeof oldRenderST==='function')window.renderSubjectTeacher=async function(){const r=await oldRenderST.apply(this,arguments);installPanels();return r;};
 const oldRenderParent=window.renderParent;if(typeof oldRenderParent==='function')window.renderParent=async function(){const r=await oldRenderParent.apply(this,arguments);installPanels();return r;};
 const oldRenderStudent=window.renderStudent;if(typeof oldRenderStudent==='function')window.renderStudent=async function(){const r=await oldRenderStudent.apply(this,arguments);installPanels();return r;};
-mountHome();loadHomeSettings();
-if(window.S&&S.token&&S.user){const h=$('gtmcPublicHome');if(h)h.style.display='none';tickerMount();installPanels();loadTicker();setInterval(loadTicker,60000);}
+mountLoginTutorial();
+if(window.S&&S.token&&S.user){tickerMount();installPanels();loadTicker();setInterval(loadTicker,60000);}
 })();
