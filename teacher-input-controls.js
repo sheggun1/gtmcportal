@@ -17,7 +17,7 @@ function showToast(n){
  box.querySelectorAll('button').forEach(b=>b.addEventListener('click',dismiss));box.classList.add('show');
 }
 async function poll(){
- if(typeof api!=='function'||!window.S||!S.token)return;
+ if(typeof api!=='function'||typeof S==='undefined'||!S||!S.token)return;
  try{const rows=await api('getMyNotifications',{limit:30});(rows||[]).filter(n=>String(n.audience||'').toLowerCase()==='all'||String(n.type||'')==='broadcast').reverse().forEach(showToast);}catch(e){/* Notification polling must never block portal use. */}
 }
 function addAdminPanel(){
