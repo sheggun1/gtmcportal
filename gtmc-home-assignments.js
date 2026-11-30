@@ -96,5 +96,6 @@ const oldRenderST=window.renderSubjectTeacher;if(typeof oldRenderST==='function'
 const oldRenderParent=window.renderParent;if(typeof oldRenderParent==='function')window.renderParent=async function(){const r=await oldRenderParent.apply(this,arguments);installPanels();return r;};
 const oldRenderStudent=window.renderStudent;if(typeof oldRenderStudent==='function')window.renderStudent=async function(){const r=await oldRenderStudent.apply(this,arguments);installPanels();return r;};
 mountLoginTutorial();
-if(window.S&&S.token&&S.user){tickerMount();installPanels();loadTicker();setInterval(loadTicker,60000);}
+tickerMount();loadTicker();setInterval(loadTicker,60000);
+if(window.S&&S.token&&S.user)installPanels();
 })();
