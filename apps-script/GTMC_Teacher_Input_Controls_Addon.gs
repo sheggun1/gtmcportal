@@ -30,10 +30,19 @@
   function isTeacher_(u){return TEACHER_ROLES.some(function(r){return roleList_(u).indexOf(r)!==-1;});}
   function effective_(settings,email){
     var key=String(email||'').trim().toLowerCase(),o=settings.overrides[key]||null,now=Date.now();
-    if(o&&o.closeAt&&new Date(o.closeAt).getTime()<=now)o=null;
-    var scheduled=settings.globalCloseAt&&new Date(settings.globalCloseAt).getTime()<=now;
-    var closed=o?o.mode==='closed':(settings.globalClosed||!!scheduled);
-    return {closed:closed,source:o?'individual':(settings.globalClosed?'school-wide':(scheduled?'scheduled':'open')),closeAt:o?o.closeAt:(settings.globalCloseAt||'')};
+    var globalScheduled=settings.globalCloseAt&&new Date(settings.globalCloseAt).getTime()<=now;
+    var globalClosed=settings.globalClosed||!!globalScheduled;
+    if(o){
+      var individualAt=o.closeAt?new Date(o.closeAt).getTime():NaN;
+      if(o.mode==='closed'&&isFinite(individualAt)&&individualAt>now)
+        return {closed:false,source:'individual scheduled close',closeAt:o.closeAt};
+      if(o.mode==='closed')return {closed:true,source:'individual',closeAt:o.closeAt||''};
+      if(o.mode==='open'&&isFinite(individualAt)&&individualAt>now)
+        return {closed:false,source:'individual temporary open',closeAt:o.closeAt};
+      if(o.mode==='open'&&(!isFinite(individualAt)||individualAt>now))
+        return {closed:false,source:'individual',closeAt:o.closeAt||''};
+    }
+    return {closed:globalClosed,source:settings.globalClosed?'school-wide':(globalScheduled?'scheduled':'open'),closeAt:settings.globalCloseAt||''};
   }
   function assertOpen_(user,action){
     if(!user||!isTeacher_(user)||!WRITE_ACTIONS[action])return;
