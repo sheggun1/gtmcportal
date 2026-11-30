@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roles=()=>window.S&&S.user?String(S.user.role||'').split(',').map(x=>x.trim()):[];
-const isAdmin=()=>roles().includes('admin'), isParent=()=>roles().includes('parent'), isStudent=()=>roles().includes('student'), isTeacher=()=>roles().some(x=>['class_teacher','subject_teacher'].includes(x));
+const isAdmin=()=>roles().includes('admin')||(window.hasRole&&window.hasRole('admin')), isParent=()=>roles().includes('parent')||(window.hasRole&&window.hasRole('parent')), isStudent=()=>roles().includes('student')||(window.hasRole&&window.hasRole('student')), isTeacher=()=>roles().some(x=>['class_teacher','subject_teacher'].includes(x))||(window.hasRole&&(window.hasRole('class_teacher')||window.hasRole('subject_teacher')));
 let tickerTimer=null;
 function youtubeEmbed(url){try{const u=new URL(url);let id='';if(u.hostname.includes('youtu.be'))id=u.pathname.split('/').filter(Boolean)[0]||'';else id=u.searchParams.get('v')||((u.pathname.match(/\/embed\/([^/]+)/)||[])[1])||'';return /^[\w-]{11}$/.test(id)?'https://www.youtube-nocookie.com/embed/'+id+'?rel=0':'';}catch(e){return '';}}
 function mountHome(){
@@ -15,17 +15,18 @@ function mountHome(){
  document.head.appendChild(style);
  $('ghLogin').onclick=showLogin; $('ghEnter').onclick=showLogin; $('ghYear').textContent=new Date().getFullYear();
 }
-function showLogin(){const h=$('gtmcPublicHome');if(h)h.style.display='none';if($('loginView'))$('loginView').style.display='flex';}
-function showHome(){if($('gtmcPublicHome'))$('gtmcPublicHome').style.display='none';if($('loginView'))$('loginView').style.display='flex';if($('appView'))$('appView').style.display='none';}
+function showLogin(){const h=$('gtmcPublicHome');if(h)h.style.display='none';if($('loginView'))$('loginView').style.display='flex';tickerMount();loadTicker();}
+function showHome(){if($('gtmcPublicHome'))$('gtmcPublicHome').style.display='none';if($('loginView'))$('loginView').style.display='flex';if($('appView'))$('appView').style.display='none';tickerMount();loadTicker();}
 async function loadHomeSettings(){try{const d=await api('getHomepageSettings');if($('ghHeadline'))$('ghHeadline').textContent=d.headline||'Welcome to Greater Tomorrow Model College';if($('ghDescription'))$('ghDescription').textContent=d.description||'';const embed=youtubeEmbed(d.youtubeUrl||'');if($('ghVideoFrame'))$('ghVideoFrame').innerHTML=embed?'<iframe src="'+embed+'" title="GTMC homepage video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>':'<div class="gh-video-placeholder"><strong>YouTube video placeholder</strong><span>The school administrator can add the homepage YouTube link from the portal settings.</span></div>';}catch(e){}}
 function tickerMount(){
- if(!$('appView')||$('gtmcTickerBar'))return;
- const bar=document.createElement('div');bar.id='gtmcTickerBar';bar.innerHTML='<div class="gtmc-ticker-label">SCHOOL UPDATE</div><div class="gtmc-ticker-window"><div class="gtmc-ticker-track" id="gtmcTickerTrack"><span>Welcome to GTMC Portal</span></div></div>';
- const app=$('appView');app.insertBefore(bar,app.firstChild);
- const st=document.createElement('style');st.id='gtmcTickerCss';st.textContent='#gtmcTickerBar{height:39px;display:flex;align-items:center;background:#071f42;color:#fff;overflow:hidden;position:relative;z-index:45;border-bottom:2px solid #d9ad43}.gtmc-ticker-label{background:#d9ad43;color:#102a4c;font-weight:900;font-size:10px;letter-spacing:.1em;padding:0 14px;height:100%;display:flex;align-items:center;white-space:nowrap;z-index:1}.gtmc-ticker-window{overflow:hidden;flex:1;white-space:nowrap}.gtmc-ticker-track{display:inline-flex;align-items:center;gap:65px;min-width:max-content;animation:gtmcTickerMove 28s linear infinite;padding-left:0}.gtmc-ticker-track span{font-size:12px;font-weight:700;padding:0 24px}.gtmc-ticker-track:hover{animation-play-state:paused}@keyframes gtmcTickerMove{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}@media(prefers-reduced-motion:reduce){.gtmc-ticker-track{animation:none;transform:none}}';
- document.head.appendChild(st);
+ const app=$('appView'),login=$('loginView');if(!app||!login)return;
+ let bar=$('gtmcTickerBar');if(!bar){bar=document.createElement('div');bar.id='gtmcTickerBar';bar.innerHTML='<div class="gtmc-ticker-label">SCHOOL UPDATE</div><div class="gtmc-ticker-window"><div class="gtmc-ticker-track" id="gtmcTickerTrack"><span>Welcome to GTMC Portal</span></div></div>';}
+ const signedIn=!!(window.S&&S.token&&S.user);
+ if(signedIn){if(bar.parentNode!==app||bar!==app.firstElementChild)app.insertBefore(bar,app.firstChild);}
+ else if(bar.parentNode!==login.parentNode||bar.nextElementSibling!==login){login.parentNode.insertBefore(bar,login);}
+ if(!$('gtmcTickerCss')){const st=document.createElement('style');st.id='gtmcTickerCss';st.textContent='#gtmcTickerBar{height:39px;min-height:39px;width:100%;display:flex;align-items:center;background:#071f42;color:#fff;overflow:hidden;position:relative;z-index:45;border-bottom:2px solid #d9ad43;flex:none}.gtmc-ticker-label{background:#d9ad43;color:#102a4c;font-weight:900;font-size:10px;letter-spacing:.1em;padding:0 14px;height:100%;display:flex;align-items:center;white-space:nowrap;z-index:1}.gtmc-ticker-window{overflow:hidden;flex:1;white-space:nowrap}.gtmc-ticker-track{display:inline-flex;align-items:center;gap:65px;min-width:max-content;animation:gtmcTickerMove 28s linear infinite;padding-left:0}.gtmc-ticker-track span{font-size:12px;font-weight:700;padding:0 24px}.gtmc-ticker-track:hover{animation-play-state:paused}@keyframes gtmcTickerMove{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}@media(prefers-reduced-motion:reduce){.gtmc-ticker-track{animation:none;transform:none}}';document.head.appendChild(st);}
 }
-async function loadTicker(){if(!window.S||!S.token)return;tickerMount();try{const list=await api('getTickerAnnouncements');const track=$('gtmcTickerTrack');if(!track)return;const active=(list||[]).filter(x=>x.message);track.innerHTML=(active.length?active.map(x=>'<span><b>'+esc(x.title||'Announcement')+':</b> '+esc(x.message)+'</span>'):[ '<span>Welcome to GTMC Portal</span>' ]).join('');}catch(e){}}
+async function loadTicker(){tickerMount();try{const list=await api('getTickerAnnouncements');const track=$('gtmcTickerTrack');if(!track)return;const active=(list||[]).filter(x=>x.message);track.innerHTML=(active.length?active.map(x=>'<span><b>'+esc(x.title||'Announcement')+':</b> '+esc(x.message)+'</span>'):[ '<span>Welcome to GTMC Portal</span>' ]).join('');}catch(e){}}
 function addNav(panel,label,group){
  const side=$('sidebar');if(!side||side.querySelector('[data-tab="'+panel+'"]'))return;
  let g=side.querySelector('.group:last-child');if(!g){g=document.createElement('div');g.className='group';side.appendChild(g);}
@@ -86,6 +87,7 @@ function installPanels(){
  else if(isParent())assignmentPanel('parent');
  else if(isStudent())assignmentPanel('student');
 }
+window.GTMC_INSTALL_ASSIGNMENT_PANELS=installPanels;
 const oldBoot=window.boot;if(typeof oldBoot==='function')window.boot=async function(){tickerMount();const r=await oldBoot.apply(this,arguments);installPanels();loadTicker();return r;};
 const oldLogout=window.logout;if(typeof oldLogout==='function')window.logout=async function(){const r=await oldLogout.apply(this,arguments);showHome();return r;};
 const oldRenderAdmin=window.renderAdmin;if(typeof oldRenderAdmin==='function')window.renderAdmin=async function(){const r=await oldRenderAdmin.apply(this,arguments);installPanels();return r;};
@@ -94,5 +96,6 @@ const oldRenderST=window.renderSubjectTeacher;if(typeof oldRenderST==='function'
 const oldRenderParent=window.renderParent;if(typeof oldRenderParent==='function')window.renderParent=async function(){const r=await oldRenderParent.apply(this,arguments);installPanels();return r;};
 const oldRenderStudent=window.renderStudent;if(typeof oldRenderStudent==='function')window.renderStudent=async function(){const r=await oldRenderStudent.apply(this,arguments);installPanels();return r;};
 mountLoginTutorial();
-if(window.S&&S.token&&S.user){tickerMount();installPanels();loadTicker();setInterval(loadTicker,60000);}
+tickerMount();loadTicker();setInterval(loadTicker,60000);
+if(window.S&&S.token&&S.user)installPanels();
 })();

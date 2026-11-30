@@ -27,6 +27,18 @@
           </div>
           <div class="row" style="margin-top:14px"><button class="ok" id="umCreateBtn" onclick="gtmcCreateManagedUser()">Create Account</button><span class="sub">Use at least 8 characters for the temporary password.</span></div>
         </div>
+        <div class="card" id="gtmcAdminStudentRegister">
+          <h2>Student Register Management</h2>
+          <p class="sub">Only administrators can add or remove students from the school register.</p>
+          <div class="grid cols-3">
+            <div><label>Class</label><select id="admStudentClass"></select></div>
+            <div><label>Student name</label><input id="admStudentName" placeholder="Full name"></div>
+            <div><label>Student ID (optional)</label><input id="admStudentId" placeholder="Automatic if blank"></div>
+          </div>
+          <div class="row" style="margin-top:12px"><button class="ok" onclick="gtmcAdminAddStudent()">Add Student</button><button class="sec" onclick="gtmcAdminLoadStudents()">Refresh Register</button></div>
+          <div id="admStudentStatus" class="portal-note"></div><div style="margin-top:14px"><label>Add several students at once (one per line; optional format: STU001, Student Name)</label><textarea id="admStudentBulkNames" rows="5" placeholder="Student One&#10;STU002, Student Two"></textarea><button class="blue sm" style="margin-top:8px" onclick="gtmcAdminBulkAddStudents()">Add List to Selected Class</button></div>
+          <div id="admStudentRows"><div class="empty">Loading student register…</div></div>
+        </div>
         <div class="card">
           <div class="row" style="justify-content:space-between"><div><h2>All Accounts</h2><p class="sub">Change role, assignments and account status. Passwords are never displayed.</p></div><button class="sec sm" onclick="gtmcLoadManagedUsers()">Refresh</button></div>
           <div class="portal-toolbar"><input id="umSearch" class="table-search" placeholder="Search by name, email or role" oninput="gtmcFilterManagedUsers(this.value)"></div>
@@ -34,6 +46,7 @@
         </div>
       </div>`);
     gtmcLoadManagedUsers();
+    gtmcAdminInitStudentRegister();
   }
   window.gtmcCreateManagedUser=async function(){
     var name=q('umName').value.trim(),email=q('umEmail').value.trim(),password=q('umPassword').value,roles=Array.from(q('umRole').selectedOptions).map(function(o){return o.value;});
@@ -83,6 +96,36 @@
   window.gtmcFilterManagedUsers=function(value){
     var n=String(value||'').toLowerCase();document.querySelectorAll('[data-um-row]').forEach(function(r){r.style.display=!n||r.textContent.toLowerCase().indexOf(n)>=0?'':'none';});
   };
+
+  window.gtmcAdminInitStudentRegister=async function(){
+    var sel=q('admStudentClass');if(!sel)return;
+    try{var cs=await loadClasses();sel.innerHTML=(cs||[]).map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>';}).join('');await gtmcAdminLoadStudents();}
+    catch(e){q('admStudentStatus').textContent=e.message;}
+  };
+  window.gtmcAdminLoadStudents=async function(){
+    var box=q('admStudentRows');if(!box)return;box.innerHTML='<div class="empty">Loading…</div>';
+    try{var rows=await api('getStudents',{className:q('admStudentClass').value});
+      box.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Name</th><th>Action</th></tr></thead><tbody>'+rows.map(function(x){return '<tr><td>'+esc(x.student_id)+'</td><td><strong>'+esc(x.name)+'</strong></td><td><button class="danger sm" onclick="gtmcAdminRemoveStudent('+JSON.stringify(String(x.student_id)).replace(/"/g,'&quot;')+')">Remove</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">No students in this class.</div>';
+    }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+  };
+  window.gtmcAdminAddStudent=async function(){
+    var name=q('admStudentName').value.trim(),className=q('admStudentClass').value,student_id=q('admStudentId').value.trim();
+    if(!name||!className)return toast('Select a class and enter the student name.','err');
+    try{await api('addStudent',{className:className,name:name,student_id:student_id});q('admStudentName').value='';q('admStudentId').value='';q('admStudentStatus').textContent='Student added successfully.';await gtmcAdminLoadStudents();toast('Student added.','ok');}
+    catch(e){q('admStudentStatus').textContent=e.message;toast(e.message,'err');}
+  };
+  window.gtmcAdminBulkAddStudents=async function(){
+    var lines=q('admStudentBulkNames').value.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean),className=q('admStudentClass').value;
+    if(!className||!lines.length)return toast('Select a class and enter at least one student name.','err');
+    try{var result=await api('addStudentsBulk',{className:className,lines:lines});q('admStudentBulkNames').value='';q('admStudentStatus').textContent='Added '+(result.count||0)+' students.';await gtmcAdminLoadStudents();toast('Student list added.','ok');}
+    catch(e){q('admStudentStatus').textContent=e.message;toast(e.message,'err');}
+  };
+  window.gtmcAdminRemoveStudent=async function(id){
+    if(!confirm('Remove this student from the register? This may affect linked school records.'))return;
+    try{await api('deleteStudent',{student_id:id});toast('Student removed.','ok');await gtmcAdminLoadStudents();}
+    catch(e){toast(e.message,'err');}
+  };
+
   var prev=window.renderAdmin;
   if(typeof prev==='function')window.renderAdmin=async function(){await prev.apply(this,arguments);install();};
 
@@ -90,7 +133,7 @@
     if(!q('main')||!q('sidebar'))return;
     q('roleTag').textContent='Registrar Portal';
     q('sidebar').innerHTML='<div class="group"><div class="group-title">Student Records</div><div class="nav-item active" data-tab="registrarStudents" onclick="setNav(\'registrarStudents\')"><span class="dot"></span><span>Student Register</span></div></div>';
-    q('main').innerHTML='<div class="page-head"><h1>Registrar Dashboard</h1><p>Manage student admission and class directory records. Academic marks and finance remain restricted.</p></div><div class="panel active" data-panel="registrarStudents"><div class="card"><h2>Student Register</h2><div class="grid cols-3"><div><label>Class</label><select id="regClass"></select></div><div><label>Student name</label><input id="regStudentName" placeholder="Full name"></div><div><label>Student ID (optional)</label><input id="regStudentId" placeholder="Leave blank for automatic ID"></div></div><div class="row" style="margin-top:12px"><button class="ok" onclick="gtmcRegistrarAddStudent()">Add Student</button><button class="sec" onclick="gtmcRegistrarLoadStudents()">Refresh Register</button></div><div id="regStatus" class="portal-note"></div></div><div class="card"><div class="row" style="justify-content:space-between"><h2>Students in selected class</h2><input id="regSearch" placeholder="Search student" style="max-width:240px" oninput="gtmcRegistrarFilter(this.value)"></div><div id="regRows"><div class="empty">Loading student register…</div></div></div></div>';
+    q('main').innerHTML='<div class="page-head"><h1>Registrar Dashboard</h1><p>Manage student admission and class directory records. Academic marks and finance remain restricted.</p></div><div class="panel active" data-panel="registrarStudents"><div class="card"><h2>Student Register</h2><div class="grid cols-2"><div><label>Class</label><select id="regClass"></select></div><div style="display:flex;align-items:flex-end"><button class="sec" onclick="gtmcRegistrarLoadStudents()">Refresh Register</button></div></div><div id="regStatus" class="portal-note"></div></div><div class="card"><div class="row" style="justify-content:space-between"><h2>Students in selected class</h2><input id="regSearch" placeholder="Search student" style="max-width:240px" oninput="gtmcRegistrarFilter(this.value)"></div><div id="regRows"><div class="empty">Loading student register…</div></div></div></div>';
     window.gtmcRegistrarLoadStudents=async function(){
       var box=q('regRows');if(!box)return;box.innerHTML='<div class="empty">Loading…</div>';
       try{var cls=q('regClass').value,rows=await api('getStudents',{className:cls});window.__gtmcRegistrarRows=rows||[];
@@ -100,12 +143,7 @@
       }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
     };
     window.gtmcRegistrarFilter=function(v){var n=String(v||'').toLowerCase();document.querySelectorAll('#regRows tbody tr').forEach(function(r){r.style.display=!n||r.textContent.toLowerCase().indexOf(n)>=0?'':'none';});};
-    window.gtmcRegistrarAddStudent=async function(){
-      var name=q('regStudentName').value.trim(),studentId=q('regStudentId').value.trim(),className=q('regClass').value;
-      if(!name||!className)return toast('Select a class and enter the student name.','err');
-      try{await api('addStudent',{className:className,name:name,student_id:studentId});q('regStudentName').value='';q('regStudentId').value='';q('regStatus').textContent='Student added successfully.';toast('Student added.','ok');await gtmcRegistrarLoadStudents();}
-      catch(e){q('regStatus').textContent=e.message;toast(e.message,'err');}
-    };
+    // Registrar register view is read-only; only administrators can add or remove students.
     loadClasses().then(function(cs){q('regClass').innerHTML=(cs||[]).map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>';}).join('');return gtmcRegistrarLoadStudents();}).catch(function(e){q('regStatus').textContent=e.message;});
   }
 
