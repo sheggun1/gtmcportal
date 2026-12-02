@@ -2834,56 +2834,77 @@ async function loadMyAttendance() {
       if (!byDay[r.date]) byDay[r.date] = [];
       byDay[r.date].push(r);
     });
-    const days = Object.keys(byDay).sort();
+    // Build every weekday in the selected month, not only dates with punches.
+    // This mirrors the admin attendance summary: current month runs through today;
+    // previous months include all calendar days. Weekends are excluded.
+    const monthKey = month || new Date().toISOString().slice(0, 7);
+    const [year, monthNumber] = monthKey.split('-').map(Number);
+    const now = new Date();
+    const isCurrentMonth = now.getFullYear() === year && now.getMonth() === monthNumber - 1;
+    const lastDay = isCurrentMonth ? now.getDate() : new Date(year, monthNumber, 0).getDate();
+    const days = [];
+    for (let day = 1; day <= lastDay; day++) {
+      const dateKey = year + '-' + String(monthNumber).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      if (isStaffSchoolDay_(dateKey)) days.push(dateKey);
+    }
 
-    if (!days.length) {
-      sum.textContent = 'No clock-ins for ' + (month || 'any month') + '.';
-      box.innerHTML = '<div class="empty">Nothing recorded.</div>';
-    } else {
-      let present = 0, late = 0, half = 0;
-      const rows = days.map(d => {
-        const times = byDay[d].map(r => r.timeMin).sort((a,b)=>a-b);
-        const first = Math.min(...times);
-        const last = Math.max(...times);
-        let status, lateMin = 0;
-        if (isHalf) {
-          if (first < start + grace || last >= cutoff) {
-            present++;
-            if (first >= start + grace) { status = 'late'; late++; lateMin = first - (start + grace); }
-            else status = 'present';
-          } else { status = 'halfday'; half++; }
-        } else {
-          present++;
-          if (first < start + grace) status = 'present';
-          else { status = 'late'; late++; lateMin = first - (start + grace); }
-        }
-        const color = status === 'present' ? '#15803d' : status === 'late' ? '#b45309' : '#0756a8';
-        const label = status === 'present' ? 'Present' : status === 'late' ? 'Late' : 'Half-day';
-        const insStr = byDay[d].map(r => r.timeStr).join(' → ');
+    let present = 0, late = 0, half = 0, absent = 0;
+    const rows = days.map(d => {
+      const punches = byDay[d] || [];
+      if (!punches.length) {
+        absent++;
         return `<tr>
           <td>${esc(gtmcWeekdayForDate_(d))}</td>
           <td>${esc(d)}</td>
-          <td>${esc(insStr)}</td>
-          <td style="color:${color};font-weight:700">${label}</td>
-          <td style="text-align:right">${lateMin ? '+' + lateMin + ' min late' : '—'}</td>
+          <td>—</td>
+          <td style="color:#b91c1c;font-weight:700">Absent</td>
+          <td style="text-align:right">—</td>
         </tr>`;
-      }).join('');
+      }
 
-      sum.innerHTML = `
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
-          <div class="stat-box" style="background:#f0fdf4"><div class="label" style="color:#166534">Present</div><div class="value" style="color:#15803d">${present}</div></div>
-          <div class="stat-box" style="background:#fef3c7"><div class="label" style="color:#92400e">Late</div><div class="value" style="color:#b45309">${late}</div></div>
-          <div class="stat-box" style="background:#e0e7ff"><div class="label" style="color:#0756a8">Half-day</div><div class="value" style="color:#0756a8">${half}</div></div>
-          <div class="stat-box" style="background:#faf7f2"><div class="label" style="color:#6b4423">ID</div><div class="value" style="color:#6b4423;font-size:16px">${esc(myLink.attendanceId)}</div></div>
-        </div>`;
-      box.innerHTML = `<div class="table-wrap"><table>
-        <thead><tr><th>Day</th><th>Date</th><th>Clock-ins</th><th>Status</th><th style="text-align:right">Lateness</th></tr></thead>
-        <tbody>${rows}</tbody></table></div>
-        <p class="portal-note" style="margin-top:12px">
-          Late from <strong>7:51 AM</strong>; 7:50 AM and earlier are on time.
-          ${isHalf ? '<strong>You are flagged as half-day.</strong>' : ''}
-        </p>`;
-    }
+      const times = punches.map(r => r.timeMin).sort((a,b)=>a-b);
+      const first = Math.min(...times);
+      const last = Math.max(...times);
+      let status, lateMin = 0;
+      if (isHalf) {
+        if (first < start + grace || last >= cutoff) {
+          present++;
+          if (first >= start + grace) { status = 'late'; late++; lateMin = first - (start + grace); }
+          else status = 'present';
+        } else { status = 'halfday'; half++; }
+      } else {
+        present++;
+        if (first < start + grace) status = 'present';
+        else { status = 'late'; late++; lateMin = first - (start + grace); }
+      }
+      const color = status === 'present' ? '#15803d' : status === 'late' ? '#b45309' : '#0756a8';
+      const label = status === 'present' ? 'Present' : status === 'late' ? 'Present – Late' : 'Half-day';
+      const insStr = punches.map(r => r.timeStr).join(' → ');
+      return `<tr>
+        <td>${esc(gtmcWeekdayForDate_(d))}</td>
+        <td>${esc(d)}</td>
+        <td>${esc(insStr)}</td>
+        <td style="color:${color};font-weight:700">${label}</td>
+        <td style="text-align:right">${lateMin ? '+' + lateMin + ' min late' : '—'}</td>
+      </tr>`;
+    }).join('');
+
+    sum.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:10px">
+        <div class="stat-box" style="background:#f0fdf4"><div class="label" style="color:#166534">Present</div><div class="value" style="color:#15803d">${present}</div></div>
+        <div class="stat-box" style="background:#fef3c7"><div class="label" style="color:#92400e">Late</div><div class="value" style="color:#b45309">${late}</div></div>
+        <div class="stat-box" style="background:#e0e7ff"><div class="label" style="color:#0756a8">Half-day</div><div class="value" style="color:#0756a8">${half}</div></div>
+        <div class="stat-box" style="background:#fee2e2"><div class="label" style="color:#991b1b">Absent</div><div class="value" style="color:#b91c1c">${absent}</div></div>
+        <div class="stat-box" style="background:#faf7f2"><div class="label" style="color:#6b4423">ID</div><div class="value" style="color:#6b4423;font-size:16px">${esc(myLink.attendanceId)}</div></div>
+      </div>`;
+    box.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>Day</th><th>Date</th><th>Clock-ins</th><th>Status</th><th style="text-align:right">Lateness</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" class="empty">No school days in this month.</td></tr>'}</tbody></table></div>
+      <p class="portal-note" style="margin-top:12px">
+        Late from <strong>7:51 AM</strong>; 7:50 AM and earlier are on time.
+        Saturdays and Sundays are excluded.
+        ${isHalf ? '<strong>You are flagged as half-day.</strong>' : ''}
+      </p>`;
 
     /* 4) Penalties for this month */
     const penalties = (penRes.penalties || []).filter(p =>
