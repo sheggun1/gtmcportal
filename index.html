@@ -3002,8 +3002,10 @@ async function loadAttendanceSummary() {
         const first = Math.min(...times);
         const last = Math.max(...times);
         if (isHalf) {
-          if (first < start + grace || last >= cutoff) present++;
-          else half++;
+          if (first < start + grace || last >= cutoff) {
+            present++;
+            if (first >= start + grace) late++;
+          } else half++;
         } else {
           present++;
           if (first >= start + grace) late++;
