@@ -2775,6 +2775,11 @@ async function exportEachStudentPDF() {
 /* ============================================================
    NEW: ATTENDANCE LOADERS
    ============================================================ */
+function isStaffSchoolDay_(date){
+  const dow = new Date(String(date)+'T00:00:00').getDay();
+  return dow !== 0 && dow !== 6;
+}
+
 
 /* My Attendance — self view (works for admin, class_teacher, subject_teacher) */
 async function loadMyAttendance() {
@@ -2815,7 +2820,7 @@ async function loadMyAttendance() {
 
     const month = q('myAttMonth').value;
     const mine = (pub.records || []).filter(r =>
-      normAidClient_(r.id) === myAid && (!month || r.date.slice(0, 7) === month)
+      normAidClient_(r.id) === myAid && isStaffSchoolDay_(r.date) && (!month || r.date.slice(0, 7) === month)
     );
 
     /* 3) Group by day */
@@ -2837,10 +2842,14 @@ async function loadMyAttendance() {
         const last = Math.max(...times);
         let status, lateMin = 0;
         if (isHalf) {
-          if (first < start + grace || last >= cutoff) { status = 'present'; present++; }
-          else { status = 'halfday'; half++; }
+          if (first < start + grace || last >= cutoff) {
+            present++;
+            if (first >= start + grace) { status = 'late'; late++; lateMin = first - (start + grace); }
+            else status = 'present';
+          } else { status = 'halfday'; half++; }
         } else {
-          if (first < start + grace) { status = 'present'; present++; }
+          present++;
+          if (first < start + grace) status = 'present';
           else { status = 'late'; late++; lateMin = first - (start + grace); }
         }
         const color = status === 'present' ? '#15803d' : status === 'late' ? '#b45309' : '#0756a8';
@@ -2938,7 +2947,7 @@ async function loadAttendanceSummary() {
     const start = 471;
     const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
-    const workDays = String(settings.workDays || '1,2,3,4,5').split(',').map(s => Number(s.trim()));
+    const workDays = [1, 2, 3, 4, 5];
     const halfSet = new Set((pub.halfDayList || []).map(normAidClient_));
     const hidden = new Set((pub.hidden || []).map(String));
 
@@ -2949,14 +2958,14 @@ async function loadAttendanceSummary() {
     const lastDay = isCurrent ? today.getDate() : new Date(yr, mo, 0).getDate();
     let workingDays = 0;
     for (let d = 1; d <= lastDay; d++) {
-      if (workDays.indexOf(new Date(yr, mo - 1, d).getDay()) !== -1) workingDays++;
+      if (isStaffSchoolDay_(yr + '-' + String(mo).padStart(2,'0') + '-' + String(d).padStart(2,'0'))) workingDays++;
     }
 
     /* Seed linked staff first so staff with zero punches are counted as absent. */
     const perStaff = {};
     (linksRes.links || []).forEach(l => { const aid=normAidClient_(l.attendanceId); if(!aid||hidden.has(String(l.attendanceId))||l.active===false||String(l.active).toLowerCase()==='false')return; const key=String(l.email||'').toLowerCase(); if(key&&!perStaff[key])perStaff[key]={name:l.name||'',email:key,days:{}}; });
     (pub.records || []).forEach(r => {
-      if (r.date.slice(0, 7) !== month) return;
+      if (r.date.slice(0, 7) !== month || !isStaffSchoolDay_(r.date)) return;
       if (hidden.has(String(r.id))) return;
       const aid = normAidClient_(r.id);
       const link = linkMap[aid];
@@ -2996,11 +3005,11 @@ async function loadAttendanceSummary() {
           if (first < start + grace || last >= cutoff) present++;
           else half++;
         } else {
-          if (first < start + grace) present++;
-          else late++;
+          present++;
+          if (first >= start + grace) late++;
         }
       });
-      const absent = Math.max(0, workingDays - (present + late + half));
+      const absent = Math.max(0, workingDays - (present + half));
       const pen = penByEmail[email] || { total: 0 };
       return { email, name: s.name, present, late, halfDay: half, absent, workingDays, penTotal: pen.total };
     }).sort((a, b) => a.name.localeCompare(b.name));
@@ -3024,6 +3033,7 @@ async function loadAttendanceSummary() {
         <div class="stat-box" style="background:#faf7f2"><div class="label" style="color:#6b4423">Working Days</div><div class="value" style="color:#6b4423">${workingDays}</div></div>
         <div class="stat-box" style="background:#fef2f2"><div class="label" style="color:#991b1b">Penalties</div><div class="value" style="color:#7f1d1d;font-size:16px">₦${totals.pen.toLocaleString()}</div></div>
       </div>
+      <p class="portal-note" style="margin:0 0 10px">Present includes late arrivals. Late is also shown separately. Saturdays and Sundays are non-school days and are excluded.</p>
       <div class="table-wrap"><table>
         <thead><tr>
           <th>Staff</th>
@@ -3035,7 +3045,7 @@ async function loadAttendanceSummary() {
           <th style="text-align:right">Penalty</th>
         </tr></thead>
         <tbody>${rows.map(r => {
-          const attended = r.present + r.late + r.halfDay;
+          const attended = r.present + r.halfDay;
           const pct = r.workingDays ? Math.round(attended / r.workingDays * 100) : 0;
           const color = pct >= 90 ? '#15803d' : pct >= 75 ? '#0756a8' : pct >= 60 ? '#b45309' : '#b91c1c';
           return `<tr>
@@ -3088,6 +3098,7 @@ async function loadStaffAttendanceGrid() {
 
     /* Filter records */
     const recs = (pub.records || []).filter(r => {
+      if (!isStaffSchoolDay_(r.date)) return false;
       if (date && r.date !== date) return false;
       if (month && r.date.slice(0, 7) !== month) return false;
       if (hidden.has(String(r.id))) return false;
@@ -3139,10 +3150,15 @@ async function loadStaffAttendanceGrid() {
           const first = Math.min(...times);
           const last = Math.max(...times);
           if (halfSet.has(normAidClient_(s.aid))) {
-            if (first < start + grace || last >= cutoff) { present++; return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`; }
+            if (first < start + grace || last >= cutoff) {
+              present++;
+              if (first >= start + grace) { late++; return `<td style="text-align:center;color:#b45309;font-weight:700">L</td>`; }
+              return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`;
+            }
             half++; return `<td style="text-align:center;color:#0756a8;font-weight:700">½</td>`;
           }
-          if (first < start + grace) { present++; return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`; }
+          present++;
+          if (first < start + grace) return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`;
           late++; return `<td style="text-align:center;color:#b45309;font-weight:700">L</td>`;
         }).join('');
         return `<tr>
@@ -3158,7 +3174,7 @@ async function loadStaffAttendanceGrid() {
           ${dates.map(d => `<th style="text-align:center;font-size:10px;min-width:44px">${d.slice(5)}</th>`).join('')}
         </tr></thead>
         <tbody>${staffRows}</tbody></table></div>
-        <p class="portal-note" style="margin-top:12px">✓ on time · <strong>L</strong> late · ½ half-day · ✗ absent. Late from 7:51 AM.</p>`;
+        <p class="portal-note" style="margin-top:12px">✓ present/on time · <strong>L</strong> present/late · ½ half-day · ✗ absent. Late from 7:51 AM. Saturdays and Sundays are non-school days.</p>`;
     }
 
     /* Unlinked clock-ins */
