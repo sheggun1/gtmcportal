@@ -2806,8 +2806,8 @@ async function loadMyAttendance() {
       attendanceApi('getPenaltyRates')
     ]);
     const settings = pub.settings || {};
-    // Frontend staff attendance rule: arrivals from 7:50 AM onward are late.
-    const start = 470;
+    // Frontend staff attendance rule: arrivals from 7:51 AM onward are late.
+    const start = 471;
     const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
     const halfSet = new Set((pub.halfDayList || []).map(normAidClient_));
@@ -2934,8 +2934,8 @@ async function loadAttendanceSummary() {
     (linksRes.links || []).forEach(l => { linkMap[normAidClient_(l.attendanceId)] = l; });
 
     const settings = pub.settings || {};
-    // Frontend staff attendance rule: arrivals from 7:50 AM onward are late.
-    const start = 470;
+    // Frontend staff attendance rule: arrivals from 7:51 AM onward are late.
+    const start = 471;
     const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
     const workDays = String(settings.workDays || '1,2,3,4,5').split(',').map(s => Number(s.trim()));
@@ -3069,8 +3069,8 @@ async function loadStaffAttendanceGrid() {
       attendanceApi('getStaffLinks')
     ]);
     const settings = pub.settings || {};
-    // Frontend staff attendance rule: arrivals from 7:50 AM onward are late.
-    const start = 470;
+    // Frontend staff attendance rule: arrivals from 7:51 AM onward are late.
+    const start = 471;
     const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
     const halfSet = new Set((pub.halfDayList || []).map(normAidClient_));
@@ -3158,7 +3158,7 @@ async function loadStaffAttendanceGrid() {
           ${dates.map(d => `<th style="text-align:center;font-size:10px;min-width:44px">${d.slice(5)}</th>`).join('')}
         </tr></thead>
         <tbody>${staffRows}</tbody></table></div>
-        <p class="portal-note" style="margin-top:12px">✓ on time · <strong>L</strong> late · ½ half-day · ✗ absent. Late from 7:50 AM.</p>`;
+        <p class="portal-note" style="margin-top:12px">✓ on time · <strong>L</strong> late · ½ half-day · ✗ absent. Late from 7:51 AM.</p>`;
     }
 
     /* Unlinked clock-ins */
