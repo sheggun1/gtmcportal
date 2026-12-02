@@ -2806,8 +2806,9 @@ async function loadMyAttendance() {
       attendanceApi('getPenaltyRates')
     ]);
     const settings = pub.settings || {};
-    const start = Number(settings.start) || 480;
-    const grace = Number(settings.grace) || 10;
+    // Frontend staff attendance rule: arrivals from 7:50 AM onward are late.
+    const start = 470;
+    const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
     const halfSet = new Set((pub.halfDayList || []).map(normAidClient_));
     const isHalf = halfSet.has(myAid);
@@ -2836,10 +2837,10 @@ async function loadMyAttendance() {
         const last = Math.max(...times);
         let status, lateMin = 0;
         if (isHalf) {
-          if (first <= start + grace || last >= cutoff) { status = 'present'; present++; }
+          if (first < start + grace || last >= cutoff) { status = 'present'; present++; }
           else { status = 'halfday'; half++; }
         } else {
-          if (first <= start + grace) { status = 'present'; present++; }
+          if (first < start + grace) { status = 'present'; present++; }
           else { status = 'late'; late++; lateMin = first - (start + grace); }
         }
         const color = status === 'present' ? '#15803d' : status === 'late' ? '#b45309' : '#0756a8';
@@ -2864,7 +2865,7 @@ async function loadMyAttendance() {
         <thead><tr><th>Date</th><th>Clock-ins</th><th>Status</th><th style="text-align:right">Lateness</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
         <p class="portal-note" style="margin-top:12px">
-          Expected in by <strong>${fmtMin_(start + grace)}</strong> (start ${fmtMin_(start)} + ${grace} min grace).
+          Late from <strong>7:50 AM</strong>; arrivals before 7:50 AM are on time.
           ${isHalf ? '<strong>You are flagged as half-day.</strong>' : ''}
         </p>`;
     }
@@ -2933,8 +2934,9 @@ async function loadAttendanceSummary() {
     (linksRes.links || []).forEach(l => { linkMap[normAidClient_(l.attendanceId)] = l; });
 
     const settings = pub.settings || {};
-    const start = Number(settings.start) || 480;
-    const grace = Number(settings.grace) || 10;
+    // Frontend staff attendance rule: arrivals from 7:50 AM onward are late.
+    const start = 470;
+    const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
     const workDays = String(settings.workDays || '1,2,3,4,5').split(',').map(s => Number(s.trim()));
     const halfSet = new Set((pub.halfDayList || []).map(normAidClient_));
@@ -2991,10 +2993,10 @@ async function loadAttendanceSummary() {
         const first = Math.min(...times);
         const last = Math.max(...times);
         if (isHalf) {
-          if (first <= start + grace || last >= cutoff) present++;
+          if (first < start + grace || last >= cutoff) present++;
           else half++;
         } else {
-          if (first <= start + grace) present++;
+          if (first < start + grace) present++;
           else late++;
         }
       });
@@ -3067,8 +3069,9 @@ async function loadStaffAttendanceGrid() {
       attendanceApi('getStaffLinks')
     ]);
     const settings = pub.settings || {};
-    const start = Number(settings.start) || 480;
-    const grace = Number(settings.grace) || 10;
+    // Frontend staff attendance rule: arrivals from 7:50 AM onward are late.
+    const start = 470;
+    const grace = 0;
     const cutoff = Number(settings.halfdayCutoff) || 720;
     const halfSet = new Set((pub.halfDayList || []).map(normAidClient_));
     const hidden = new Set((pub.hidden || []).map(String));
@@ -3136,10 +3139,10 @@ async function loadStaffAttendanceGrid() {
           const first = Math.min(...times);
           const last = Math.max(...times);
           if (halfSet.has(normAidClient_(s.aid))) {
-            if (first <= start + grace || last >= cutoff) { present++; return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`; }
+            if (first < start + grace || last >= cutoff) { present++; return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`; }
             half++; return `<td style="text-align:center;color:#0756a8;font-weight:700">½</td>`;
           }
-          if (first <= start + grace) { present++; return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`; }
+          if (first < start + grace) { present++; return `<td style="text-align:center;color:#15803d;font-weight:700">✓</td>`; }
           late++; return `<td style="text-align:center;color:#b45309;font-weight:700">L</td>`;
         }).join('');
         return `<tr>
@@ -3155,7 +3158,7 @@ async function loadStaffAttendanceGrid() {
           ${dates.map(d => `<th style="text-align:center;font-size:10px;min-width:44px">${d.slice(5)}</th>`).join('')}
         </tr></thead>
         <tbody>${staffRows}</tbody></table></div>
-        <p class="portal-note" style="margin-top:12px">✓ on time · <strong>L</strong> late · ½ half-day · ✗ absent. Tolerance: ${grace} min after ${fmtMin_(start)}.</p>`;
+        <p class="portal-note" style="margin-top:12px">✓ on time · <strong>L</strong> late · ½ half-day · ✗ absent. Late from 7:50 AM.</p>`;
     }
 
     /* Unlinked clock-ins */
