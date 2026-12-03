@@ -1851,8 +1851,40 @@ const PSYCHOMOTOR_ITEMS = [
   ['coordination','Coordination & dexterity'],['tools','Use of tools & equipment']
 ];
 const DMN_RATINGS = { 5:'Excellent',4:'Very Good',3:'Good',2:'Fair',1:'Needs Improvement' };
+let TEACHER_DOMAIN_VISIBILITY = { affective: true, psychomotor: true };
+
+async function loadTeacherDomainVisibility() {
+  const navItem = document.querySelector('.nav-item[data-tab="domains"]');
+  const panel = document.querySelector('.panel[data-panel="domains"]');
+  try {
+    const settings = await api('getDomainSettings', {});
+    TEACHER_DOMAIN_VISIBILITY = {
+      affective: settings?.affectiveVisible !== false,
+      psychomotor: settings?.psychomotorVisible !== false
+    };
+    const affBtn = q('tabAffBtn');
+    const psyBtn = q('tabPsyBtn');
+    if (affBtn) affBtn.hidden = !TEACHER_DOMAIN_VISIBILITY.affective;
+    if (psyBtn) psyBtn.hidden = !TEACHER_DOMAIN_VISIBILITY.psychomotor;
+
+    if (!TEACHER_DOMAIN_VISIBILITY.affective && !TEACHER_DOMAIN_VISIBILITY.psychomotor) {
+      navItem?.remove();
+      panel?.remove();
+      return;
+    }
+
+    if (!TEACHER_DOMAIN_VISIBILITY[DMN_KIND]) {
+      DMN_KIND = TEACHER_DOMAIN_VISIBILITY.affective ? 'affective' : 'psychomotor';
+    }
+    if (affBtn) affBtn.className = 'sm ' + (DMN_KIND === 'affective' ? 'blue' : 'sec');
+    if (psyBtn) psyBtn.className = 'sm ' + (DMN_KIND === 'psychomotor' ? 'blue' : 'sec');
+  } catch (e) {
+    console.error('Unable to load domain visibility settings:', e);
+  }
+}
 
 function switchDomainKind(kind) {
+  if (!TEACHER_DOMAIN_VISIBILITY[kind]) return;
   DMN_KIND = kind;
   q('tabAffBtn').className = 'sm ' + (kind === 'affective' ? 'blue' : 'sec');
   q('tabPsyBtn').className = 'sm ' + (kind === 'psychomotor' ? 'blue' : 'sec');
@@ -3435,6 +3467,7 @@ async function renderClassTeacher() {
     ]},
   ];
   buildNav(navItems, 'students');
+  await loadTeacherDomainVisibility();
 
   assignNavOnload('domains', 'reloadDomainEditor');
   assignNavOnload('myAttendance', 'loadMyAttendance');
