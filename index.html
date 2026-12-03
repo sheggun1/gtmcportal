@@ -1288,6 +1288,20 @@ async function renderAdmin() {
       <div class="card"><div id="seReportBox"><div class="empty">Report has not been generated.</div></div></div>
     </div>
 
+    <div class="panel" data-panel="teacherRemarks">
+      <div class="card">
+        <h2>Class Teacher's Remarks</h2>
+        <p class="sub">Enter each student's remark for the selected term. These remarks appear on the student's report card.</p>
+        <div class="grid cols-3">
+          <div><label>Class</label><select id="trClass"><option value="${esc(CLASS_NAME)}">${esc(CLASS_NAME)}</option></select></div>
+          <div><label>Term</label><select id="trTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
+          <div><label>Academic Year</label><input id="trYear" value="2026/2027"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="blue" onclick="loadTeacherRemarks()">Load Students</button></div>
+        <div id="trCard" style="margin-top:12px"><div class="empty">Select the term and academic year, then load students.</div></div>
+      </div>
+    </div>
+
     <div class="panel" data-panel="domains">
       <div class="card">
         <h2>Affective Domain</h2>
@@ -1658,6 +1672,7 @@ async function renderAdmin() {
   assignNavOnload('performance', 'loadClassPerformance');
   assignNavOnload('broadsheet', 'initBroadsheet');
   assignNavOnload('domains', 'reloadDomainEditor');
+  assignNavOnload('teacherRemarks', 'loadTeacherRemarks');
   assignNavOnload('academicSummary', 'loadTeacherAcademicSummary');
   assignNavOnload('remarks', 'loadRemarksList');
   assignNavOnload('teacherRemarks', 'loadTeacherRemarksTab');
@@ -3442,6 +3457,7 @@ async function renderClassTeacher() {
     { title: 'My Class', tabs: [
       { id: 'students', label: 'Students' },
       { id: 'scores', label: 'Scores' },
+      { id: 'teacherRemarks', label: 'Teacher Remarks' },
       { id: 'domains', label: 'Domains' },
     ]},
     { title: 'Attendance', tabs: [
