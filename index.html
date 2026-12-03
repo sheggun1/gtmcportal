@@ -3430,6 +3430,20 @@ async function renderClassTeacher() {
 
 
 
+    <div class="panel" data-panel="teacherRemarks">
+      <div class="card">
+        <h2>Class Teacher's Remarks</h2>
+        <p class="sub">Enter each student's remark for the selected term. These remarks will appear on the student's report card.</p>
+        <div class="grid cols-3">
+          <div><label>Assigned Class</label><select id="trClass" disabled><option value="${esc(CLASS_NAME)}" selected>${esc(CLASS_NAME)}</option></select></div>
+          <div><label>Term</label><select id="trTerm"><option value="Term1">First Term</option><option value="Term2">Second Term</option><option value="Term3">Third Term</option></select></div>
+          <div><label>Academic Year</label><input id="trYear" value="2026/2027"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="blue" onclick="loadTeacherRemarks()">Load Students</button></div>
+        <div id="trCard" style="margin-top:12px"><div class="empty">Choose the term and academic year, then load students.</div></div>
+      </div>
+    </div>
+
     <div class="panel" data-panel="domains">
       <div class="card">
         <div class="grid cols-3">
@@ -3472,6 +3486,7 @@ async function renderClassTeacher() {
   await loadTeacherDomainVisibility();
 
   assignNavOnload('domains', 'reloadDomainEditor');
+  assignNavOnload('teacherRemarks', 'loadTeacherRemarks');
   assignNavOnload('myAttendance', 'loadMyAttendance');
   const sumNav = document.querySelector('.nav-item[data-tab="attendanceSummary"]');
   if (sumNav) sumNav.dataset.onload = 'loadAttendanceSummary';
