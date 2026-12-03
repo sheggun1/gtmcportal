@@ -2590,7 +2590,8 @@ function gradeFor(score, scale) {
 function ratingLabel(data, key) {
   const v = Number(data && data[key]);
   if (!(v >= 1 && v <= 5)) return '—';
-  return v + ' (' + DMN_RATINGS[v] + ')';
+  const letter = ({5:'A',4:'B',3:'C',2:'D',1:'E'})[v];
+  return letter + ' (' + DMN_RATINGS[v] + ')';
 }
 function remarkForGrade(g) {
   return ({ A:'Excellent', B:'Very Good', C:'Good', D:'Fair', E:'Pass', F:'Needs Improvement' })[g] || '';
