@@ -80,8 +80,8 @@ const AFFECTIVE_ITEMS = [
   ['punctuality', 'Punctuality'],
   ['attendance', 'Attendance'],
   ['honesty', 'Honesty'],
-  ['cooperation', 'Cooperation'],
-  ['leadership', 'Leadership']
+  ['obedience', 'Obedience'],
+  ['neatness', 'Neatness']
 ];
 
 const PSYCHOMOTOR_ITEMS = [
