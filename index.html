@@ -782,6 +782,8 @@ function buildNav(items, defaultTab) {
   const libNav = document.querySelector('.nav-item[data-tab="library"]');
   if (libNav) libNav.dataset.onload = 'loadLibrary';
   setNav(defaultTab);
+  gtmcLoadBulkUnlockClasses();
+  gtmcBulkUnlockScopeChanged();
 }
 function setNav(tabId) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabId));
@@ -1257,6 +1259,22 @@ async function renderAdmin() {
     </div>
 
     <div class="panel" data-panel="submissions">
+      <div class="card">
+        <h2>Bulk Assessment Correction Unlock</h2>
+        <p class="sub">Only locked submissions are included. Teachers who have not submitted are not affected.</p>
+        <div class="grid cols-4">
+          <div><label>Unlock scope</label><select id="bulkUnlockScope" onchange="gtmcBulkUnlockScopeChanged()"><option value="all">All submitted assessments</option><option value="class">By class</option><option value="subject">By subject</option><option value="class_subject">By class and subject</option></select></div>
+          <div id="bulkUnlockClassWrap"><label>Class</label><select id="bulkUnlockClass"><option value="">Loading classes…</option></select></div>
+          <div><label>Subject (for subject scopes)</label><input id="bulkUnlockSubject" placeholder="Enter exact subject name"></div>
+          <div><label>Term</label><select id="bulkUnlockTerm"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
+          <div><label>Assessment</label><select id="bulkUnlockAssessment"><option value="T1">CA1 / Test 1</option><option value="T2">CA2 / Test 2</option><option value="T3">CA3 / Test 3</option><option value="Exam">Examination</option></select></div>
+          <div><label>Academic year</label><input id="bulkUnlockYear" placeholder="e.g. 2026/2027"></div>
+          <div><label>Correction window (minutes)</label><input id="bulkUnlockMinutes" type="number" min="1" max="10080" value="60"></div>
+          <div><label>Reason</label><input id="bulkUnlockReason" placeholder="Reason for allowing corrections"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="blue" onclick="gtmcBulkUnlockSubmitted()">Unlock submitted teachers</button><button class="sec sm" onclick="gtmcLoadBulkUnlockClasses()">Refresh classes</button></div>
+        <div id="bulkUnlockStatus" class="portal-note" style="margin-top:10px">Choose the scope and assessment, then unlock only existing submissions.</div>
+      </div>
       <div class="card">
         <h2>Score Submissions</h2>
         <div class="row" style="margin-bottom:12px">
@@ -1816,6 +1834,40 @@ async function deleteTeacher(email) {
   if (!confirm('Disable this teacher?')) return;
   try { await api('deleteTeacher', { email }); toast('Disabled', 'ok'); loadTeachers(); }
   catch (e) { toast(e.message, 'err'); }
+}
+
+async function gtmcLoadBulkUnlockClasses() {
+  const select=q('bulkUnlockClass'); if(!select)return;
+  try { const classes=await loadClasses(); select.innerHTML='<option value="">Choose class</option>'+classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join(''); }
+  catch(e) { select.innerHTML='<option value="">Could not load classes</option>'; }
+}
+function gtmcBulkUnlockScopeChanged() {
+  const scope=q('bulkUnlockScope')?.value||'all';
+  const wrap=q('bulkUnlockClassWrap');
+  if(wrap)wrap.style.display=(scope==='class'||scope==='class_subject')?'block':'none';
+  const subject=q('bulkUnlockSubject');
+  if(subject)subject.disabled=!(scope==='subject'||scope==='class_subject');
+}
+async function gtmcBulkUnlockSubmitted() {
+  const scope=q('bulkUnlockScope')?.value||'all', className=q('bulkUnlockClass')?.value||'';
+  const subject=q('bulkUnlockSubject')?.value.trim()||'', term=q('bulkUnlockTerm')?.value||'';
+  const assessment=q('bulkUnlockAssessment')?.value||'', academicYear=q('bulkUnlockYear')?.value.trim()||'';
+  const correctionMinutes=Number(q('bulkUnlockMinutes')?.value), reason=q('bulkUnlockReason')?.value.trim()||'';
+  if((scope==='class'||scope==='class_subject')&&!className)return toast('Choose a class.','err');
+  if((scope==='subject'||scope==='class_subject')&&!subject)return toast('Enter a subject.','err');
+  if(!academicYear)return toast('Enter the academic year.','err');
+  if(!reason)return toast('Enter a reason for the correction unlock.','err');
+  if(!Number.isFinite(correctionMinutes)||correctionMinutes<1||correctionMinutes>10080)return toast('Enter a correction window from 1 to 10080 minutes.','err');
+  const label=scope==='all'?'all submitted teachers':scope==='class'?'submitted teachers in '+className:scope==='subject'?'submitted teachers for '+subject:'submitted teachers for '+subject+' in '+className;
+  if(!confirm('Authorise '+assessment+' corrections for '+label+' ('+term+', '+academicYear+')? Only existing locked submissions will be unlocked.'))return;
+  const box=q('bulkUnlockStatus');if(box)box.textContent='Processing submitted assessment records…';
+  try {
+    const result=await api('bulkUnlockSubmittedAssessments',{scope,className,subject,term,assessment,academicYear,correctionMinutes,reason});
+    const message=result.unlocked+' submitted teacher record(s) unlocked. '+result.skipped+' other record(s) skipped. Correction window ends '+new Date(result.correctionDeadline).toLocaleString()+'.';
+    if(box)box.textContent=message;
+    toast(result.unlocked+' submitted assessment(s) unlocked.','ok');
+    await loadSubmissions();
+  } catch(e) { if(box)box.textContent='Bulk unlock failed: '+e.message;toast(e.message,'err'); }
 }
 
 async function loadSubmissions() {
