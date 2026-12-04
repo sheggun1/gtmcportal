@@ -52,16 +52,20 @@
     document.querySelectorAll('.nav-item[data-tab]').forEach(function(n){
       var id=n.getAttribute('data-tab');
       if(id==='featureControls')return;
-      n.style.display=enabled(id)?'':'none';
-      n.setAttribute('aria-hidden',enabled(id)?'false':'true');
+      /* Administrators must always retain access to every existing admin section.
+         Feature flags control availability to other portal roles, not the admin workspace. */
+      var visible=admin()||enabled(id);
+      n.style.display=visible?'':'none';
+      n.setAttribute('aria-hidden',visible?'false':'true');
     });
     document.querySelectorAll('.panel[data-panel]').forEach(function(p){
       var id=p.getAttribute('data-panel');
       if(id==='featureControls')return;
-      p.style.display=enabled(id)?'':'none';
+      var visible=admin()||enabled(id);
+      p.style.display=visible?'':'none';
     });
     var active=document.querySelector('.nav-item.active[data-tab]');
-    if(active&&!enabled(active.getAttribute('data-tab'))){
+    if(active&&!admin()&&!enabled(active.getAttribute('data-tab'))){
       if(typeof window.setNav==='function')window.setNav('dashboard');
     }
   }
@@ -136,7 +140,7 @@
   window.GTMC_RENDER_FEATURE_CONTROLS=renderControls;
   var oldSetNav=window.setNav;
   if(typeof oldSetNav==='function')window.setNav=function(id){
-    if(id!=='featureControls'&&!enabled(id)){
+    if(id!=='featureControls'&&!admin()&&!enabled(id)){
       if(typeof toast==='function')toast('This feature is currently hidden by the administrator.','err');
       return;
     }
@@ -144,7 +148,7 @@
   };
   var oldBuildNav=window.buildNav;
   if(typeof oldBuildNav==='function')window.buildNav=function(items,defaultTab){
-    if(!enabled(defaultTab))defaultTab='dashboard';
+    if(!admin()&&!enabled(defaultTab))defaultTab='dashboard';
     var result=oldBuildNav.apply(this,[items,defaultTab]);
     applyVisibility();
     return result;
