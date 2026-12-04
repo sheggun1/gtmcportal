@@ -1529,7 +1529,7 @@ function submitScores(p, token) {
       const sh = getSheet('Submissions');
       const data = sh.getDataRange().getValues(), hm = submissionHeadersMap_(sh), map = hm.map;
       for (let i = 1; i < data.length; i++) {
-        if (submissionMatches_(data[i], map, { className: className, subject: subject, term: term, assessment: assessment, academicYear: p.academicYear })) {
+        if (submissionMatches_(data[i], map, { teacherEmail: user.email, className: className, subject: subject, term: term, assessment: assessment, academicYear: p.academicYear })) {
           current = { rowNum: i + 1, row: data[i], status: String(submissionValue_(data[i], map, 'status') || '').toLowerCase(), deadline: submissionValue_(data[i], map, 'correction_deadline') };
         }
       }
@@ -1662,15 +1662,13 @@ function bulkUnlockSubmittedAssessments(p, token) {
       const rowClass = String(row.class || '').trim();
       const rowSubject = String(row.subject || '').trim();
       const teacherEmail = String(row.teacher_email || '').trim();
-      if (rowStatus !== 'locked' || rowAssessment !== assessment ||
-          String(row.term || '').trim() !== term ||
+      if (rowAssessment !== assessment || String(row.term || '').trim() !== term ||
           (row.academic_year && String(row.academic_year).trim() !== academicYear) ||
           !teacherEmail || rowSubject === '__DOMAINS__' ||
           (scope === 'class' && rowClass !== className) ||
           (scope === 'subject' && rowSubject.toLowerCase() !== subject.toLowerCase()) ||
-          (scope === 'class_subject' && (rowClass !== className || rowSubject.toLowerCase() !== subject.toLowerCase()))) {
-        skipped++; return;
-      }
+          (scope === 'class_subject' && (rowClass !== className || rowSubject.toLowerCase() !== subject.toLowerCase()))) return;
+      if (rowStatus !== 'locked') { skipped++; return; }
       const key = [teacherEmail.toLowerCase(),rowClass.toLowerCase(),rowSubject.toLowerCase(),term.toLowerCase(),assessment,academicYear].join('|');
       if (seen[key]) return;
       seen[key] = true;
