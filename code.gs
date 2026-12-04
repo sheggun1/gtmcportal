@@ -214,6 +214,7 @@ function route(action, p) {
     case 'getStudentScores':    return getStudentScores(p, p.token);
     case 'submitScores':        return submitScores(p, p.token);
     case 'unlockScores':        return unlockScores(p, p.token);
+    case 'bulkUnlockSubmittedAssessments': return bulkUnlockSubmittedAssessments(p, p.token);
     case 'getSubmissions':      return getSubmissions(p, p.token);
     case 'getDomainSettings':   return getDomainSettings(p, p.token);
     case 'adminGetDomainSettings': return adminGetDomainSettings(p, p.token);
@@ -1287,22 +1288,24 @@ function assessmentLockState_(className, subject, term, assessment, user, academ
   const d = sh.getDataRange().getValues();
   if (!d.length) return { editable: true, state: 'open' };
   const hm = submissionHeadersMap_(sh), map = hm.map;
-  let specific = null;
+  let specific = null, teacherSpecific = null;
   for (let i = 1; i < d.length; i++) {
     if (!submissionMatches_(d[i], map, { className: className, subject: subject, term: term, academicYear: academicYear })) continue;
     const a = normalizeAssessment_(submissionValue_(d[i], map, 'assessment') || '');
     const status = String(submissionValue_(d[i], map, 'status') || '').toLowerCase();
     if (a === normalizeAssessment_(assessment)) {
-      // Last matching row is the canonical/latest record, including older teacher-specific rows.
-      specific = {
+      const candidate = {
         rowNum: i + 1, row: d[i], status: status,
         deadline: submissionValue_(d[i], map, 'correction_deadline'),
         teacherEmail: String(submissionValue_(d[i], map, 'teacher_email') || '')
       };
+      if (candidate.teacherEmail.toLowerCase() === String(user.email || '').toLowerCase()) teacherSpecific = candidate;
+      specific = candidate;
     }
     // Legacy term-wide rows are ignored by the assessment lock model.
-    // Each T1/T2/T3/Exam assessment is controlled only by its own record.
   }
+  // Prefer a teacher-specific record, retaining compatibility with older shared records.
+  if (teacherSpecific) specific = teacherSpecific;
   if (specific) {
     if (specific.status === 'locked') return { editable: false, state: 'locked', message: 'This assessment is locked. Ask the administrator to authorise a correction.' };
     if (specific.status === 'correction_open') {
@@ -1540,7 +1543,7 @@ function submitScores(p, token) {
       academic_year: p.academicYear || '', submitted_by: user.email,
       correction_deadline: '', resubmitted_at: current ? now : '', resubmitted_by: current ? user.email : ''
     };
-    upsertSubmission_(vals, { className: className, subject: subject, term: term, assessment: assessment, academicYear: p.academicYear });
+    upsertSubmission_(vals, { teacherEmail: user.email, className: className, subject: subject, term: term, assessment: assessment, academicYear: p.academicYear });
     } finally {
       submissionLock.releaseLock();
     }
@@ -1605,7 +1608,7 @@ function unlockScores(p, token) {
     const unlockLock = LockService.getScriptLock();
     unlockLock.waitLock(10000);
     try {
-      upsertSubmission_(vals, { className: className, subject: subject, term: term, assessment: assessment, academicYear: p.academicYear });
+      upsertSubmission_(vals, { teacherEmail: teacherEmail, className: className, subject: subject, term: term, assessment: assessment, academicYear: p.academicYear });
     } finally {
       unlockLock.releaseLock();
     }
@@ -1624,6 +1627,70 @@ function unlockScores(p, token) {
   }
   throw new Error('No assessment submission found.');
   */
+}
+
+
+function bulkUnlockSubmittedAssessments(p, token) {
+  const admin = requireRole(token, ['admin']);
+  const scope = String(p.scope || 'all').trim().toLowerCase();
+  const className = String(p.className || '').trim();
+  const subject = String(p.subject || '').trim();
+  const term = String(p.term || '').trim();
+  const assessment = normalizeAssessment_(p.assessment || '');
+  const academicYear = String(p.academicYear || '').trim();
+  const reason = String(p.reason || '').trim();
+  const minutes = Number(p.correctionMinutes);
+  if (['all','class','subject','class_subject'].indexOf(scope) === -1) throw new Error('Choose a valid bulk-unlock scope.');
+  if ((scope === 'class' || scope === 'class_subject') && CLASSES.indexOf(className) === -1) throw new Error('Choose a valid class.');
+  if ((scope === 'subject' || scope === 'class_subject') && !subject) throw new Error('Enter a subject.');
+  if (scope === 'class_subject' && subjectsForClass(className).indexOf(subject) === -1) throw new Error('That subject is not offered by the selected class.');
+  if (TERMS.indexOf(term) === -1) throw new Error('Choose a valid term.');
+  if (!assessment) throw new Error('Choose T1, T2, T3 or Exam.');
+  if (!academicYear) throw new Error('Enter the academic year.');
+  if (!reason) throw new Error('A reason is required.');
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 10080) throw new Error('Correction duration must be between 1 and 10080 minutes.');
+  const now = new Date(), deadline = new Date(now.getTime() + minutes * 60000);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let unlocked = 0, skipped = 0;
+  const affected = [];
+  try {
+    const rows = sheetToObjects(getSheet('Submissions')), seen = {};
+    rows.forEach(function(row) {
+      const rowStatus = String(row.status || '').trim().toLowerCase();
+      const rowAssessment = normalizeAssessment_(row.assessment || '');
+      const rowClass = String(row.class || '').trim();
+      const rowSubject = String(row.subject || '').trim();
+      const teacherEmail = String(row.teacher_email || '').trim();
+      if (rowStatus !== 'locked' || rowAssessment !== assessment ||
+          String(row.term || '').trim() !== term ||
+          (row.academic_year && String(row.academic_year).trim() !== academicYear) ||
+          !teacherEmail || rowSubject === '__DOMAINS__' ||
+          (scope === 'class' && rowClass !== className) ||
+          (scope === 'subject' && rowSubject.toLowerCase() !== subject.toLowerCase()) ||
+          (scope === 'class_subject' && (rowClass !== className || rowSubject.toLowerCase() !== subject.toLowerCase()))) {
+        skipped++; return;
+      }
+      const key = [teacherEmail.toLowerCase(),rowClass.toLowerCase(),rowSubject.toLowerCase(),term.toLowerCase(),assessment,academicYear].join('|');
+      if (seen[key]) return;
+      seen[key] = true;
+      const vals = {
+        teacher_email: teacherEmail, class: rowClass, subject: rowSubject, term: term,
+        status: 'correction_open', timestamp: now, assessment: assessment,
+        academic_year: academicYear, unlocked_at: now, unlocked_by: admin.email,
+        unlock_reason: reason, correction_deadline: deadline, submitted_by: teacherEmail
+      };
+      upsertSubmission_(vals, { teacherEmail: teacherEmail, className: rowClass, subject: rowSubject, term: term, assessment: assessment, academicYear: academicYear });
+      affected.push({ teacherEmail: teacherEmail, className: rowClass, subject: rowSubject });
+      unlocked++;
+    });
+  } finally { lock.releaseLock(); }
+  logAudit(admin.email, 'bulkUnlockSubmittedAssessments', {
+    scope: scope, className: className, subject: subject, term: term, assessment: assessment,
+    academicYear: academicYear, reason: reason, correctionMinutes: minutes,
+    unlockedCount: unlocked, teachers: affected.map(function(x) { return x.teacherEmail; })
+  });
+  return { success: true, unlocked: unlocked, skipped: skipped, assessment: assessment, correctionDeadline: deadline.toISOString(), affected: affected };
 }
 
 function getSubmissions(p, token) {
