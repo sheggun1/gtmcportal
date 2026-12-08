@@ -202,6 +202,34 @@
   .score-input { width:64px; padding:5px 6px; text-align:center; font-size:13px; }
   .dmn-select { width:100%; min-width:110px; padding:5px 6px; font-size:12px; }
 
+  /* Keep student names visible while teachers scroll across input columns. */
+  .gtmc-sticky-input-wrap{
+    width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;
+    border:1px solid var(--line);border-radius:var(--radius-sm);
+    -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+  }
+  .gtmc-sticky-input-table{
+    width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;
+    table-layout:auto;background:#fff;
+  }
+  .gtmc-sticky-input-table th:first-child,
+  .gtmc-sticky-input-table td:first-child{
+    position:sticky;left:0;width:190px;min-width:170px;max-width:220px;
+    background:#fff;z-index:2;box-shadow:2px 0 4px rgba(24,50,74,.08);
+  }
+  .gtmc-sticky-input-table th:first-child{
+    background:var(--surface-2);z-index:4;
+  }
+  .gtmc-sticky-input-table td:first-child{font-weight:600;}
+  .gtmc-sticky-input-table tr:hover td:first-child{background:#f8fbff;}
+  .gtmc-sticky-input-table th:not(:first-child),
+  .gtmc-sticky-input-table td:not(:first-child){min-width:112px;}
+  .gtmc-sticky-input-table .score-input{width:68px;}
+  @media(max-width:640px){
+    .gtmc-sticky-input-table th:first-child,
+    .gtmc-sticky-input-table td:first-child{width:160px;min-width:145px;max-width:160px;}
+  }
+
   .debt-banner { background:#fef2f2; border:1px solid #fecaca; color:#991b1b;
     padding:12px 14px; border-radius:var(--radius-sm); margin-bottom:14px;
     font-weight:600; font-size:13px; display:flex; justify-content:space-between; align-items:center; }
@@ -1971,7 +1999,7 @@ async function reloadDomainEditor() {
       }).join('');
       return `<tr><td><strong>${esc(st.name)}</strong><br><small style="color:var(--muted);font-size:11px">${esc(st.student_id)}</small></td>${cells}</tr>`;
     }).join('');
-    box.innerHTML = `<div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    box.innerHTML = `<div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
       <p class="portal-note" style="margin-top:14px">Each change saves immediately.</p>`;
     box.querySelectorAll('select.dmn-select').forEach(sel => {
       sel.addEventListener('change', () => saveDomainRating(sel, className, term, year));
@@ -2065,7 +2093,7 @@ async function loadTeacherRemarks() {
     ]);
     if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
     const map = {}; (existing || []).forEach(r => { map[r.student_id] = r.remark || ''; });
-    box.innerHTML = `<div class="table-wrap"><table>
+    box.innerHTML = `<div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
       <thead><tr><th>Student</th><th>Class Teacher's Remark</th></tr></thead>
       <tbody>${students.map(st => `
         <tr data-student="${esc(st.student_id)}">
@@ -3670,7 +3698,7 @@ async function ctLoadScores() {
     if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
     const map = {}; scores.forEach(s => map[s.student_id] = s);
     box.innerHTML = `<h2>${esc(subject)} · ${esc(term)}</h2>
-      <div class="table-wrap"><table>
+      <div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
         <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th><th>Total</th></tr></thead>
         <tbody>${students.map(st => {
           const sc = map[st.student_id] || {};
@@ -3781,7 +3809,7 @@ async function stLoadScores() {
     if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
     const map = {}; scores.forEach(s => map[s.student_id] = s);
     box.innerHTML = `<h2>${esc(subject)} · ${esc(className)} · ${esc(term)}</h2>
-      <div class="table-wrap"><table>
+      <div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
         <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th><th>Total</th></tr></thead>
         <tbody>${students.map(st => {
           const sc = map[st.student_id] || {};
