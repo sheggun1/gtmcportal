@@ -1354,7 +1354,7 @@ async function renderAdmin() {
           <div><label>Term</label><select id="ctAnalysisTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
           <div><label>Assessment</label><select id="ctAnalysisAssessment"><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option></select></div>
         </div>
-        <div class="row" style="margin-top:12px"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('ct')">Analyse Submissions</button></div>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('ct')">Analyse Submissions</button><button class="ok" id="ctAnalysisSyncBtn" onclick="gtmcSyncAnalysisScores_('ct')">Synchronise Scores</button></div>
         <div id="ctAnalysisResult" style="margin-top:14px"><div class="empty">Choose the subject, term and assessment, then analyse.</div></div>
       </div>
     </div>
@@ -3936,6 +3936,30 @@ async function gtmcFillAnalysisSubjects_(){
     target.innerHTML=filtered.length?filtered.map(s=>`<option>${esc(s)}</option>`).join(''):'<option value="">No assigned subjects</option>';
   }catch(e){target.innerHTML='<option value="">Unable to load subjects</option>';}
 }
+async function gtmcSyncAnalysisScores_(kind){
+  const isCT=kind==='ct';
+  const className=isCT?getClassTeacherClass():q('stAnalysisClass')?.value;
+  const subject=q(isCT?'ctAnalysisSubject':'stAnalysisSubject')?.value;
+  const term=q(isCT?'ctAnalysisTerm':'stAnalysisTerm')?.value;
+  const btn=q(isCT?'ctAnalysisSyncBtn':'stAnalysisSyncBtn');
+  if(!className||!subject||!term){toast('Select the class, subject and term first.','err');return;}
+  if(!navigator.onLine){toast('You are offline. Connect to the internet before synchronising.','err');return;}
+  const context={...gtmcScoreContext_(kind),className,subject,term};
+  if(btn){btn.disabled=true;btn.textContent='Synchronising…';}
+  try{
+    await GTMC_SCORE_LAST_LOCAL_WRITE.catch(()=>{});
+    const before=(await gtmcScoreQueueAll_()).filter(r=>r.userEmail===context.userEmail&&gtmcScoreSameContext_(r,context)).length;
+    if(!before){toast('No locally saved scores are waiting to synchronise in this browser for this class, subject and term.','ok');}
+    else{
+      const ok=await gtmcScoreSyncContext_(context);
+      const after=(await gtmcScoreQueueAll_()).filter(r=>r.userEmail===context.userEmail&&gtmcScoreSameContext_(r,context)).length;
+      if(after===0)toast(before+' locally saved score(s) synchronised to the database.','ok');
+      else toast((before-after)+' score(s) synchronised; '+after+' still waiting. '+(ok?'Try again if needed.':'Check your connection and try again.'),'err');
+    }
+    await gtmcLoadSubmissionAnalysis_(kind);
+  }catch(e){toast('Synchronisation failed: '+e.message,'err');}
+  finally{if(btn){btn.disabled=false;btn.textContent='Synchronise Scores';}}
+}
 async function gtmcLoadSubmissionAnalysis_(kind){
   const isCT=kind==='ct';
   const className=isCT?getClassTeacherClass():q('stAnalysisClass')?.value;
@@ -4039,7 +4063,7 @@ async function renderSubjectTeacher() {
           <div><label>Term</label><select id="stAnalysisTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
           <div><label>Assessment</label><select id="stAnalysisAssessment"><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option></select></div>
         </div>
-        <div class="row" style="margin-top:12px"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('st')">Analyse Submissions</button></div>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('st')">Analyse Submissions</button><button class="ok" id="stAnalysisSyncBtn" onclick="gtmcSyncAnalysisScores_('st')">Synchronise Scores</button></div>
         <div id="stAnalysisResult" style="margin-top:14px"><div class="empty">Choose the class, subject, term and assessment, then analyse.</div></div>
       </div>
     </div>
