@@ -1302,6 +1302,19 @@ async function renderAdmin() {
 
     <div class="panel" data-panel="submissions">
       <div class="card">
+        <h2>Administrator Assessment Lock</h2>
+        <p class="sub">Close score entry for a selected class, subject and assessment. This applies to every teacher assigned to that class and subject.</p>
+        <div class="grid cols-4">
+          <div><label>Class</label><select id="adminLockClass" onchange="gtmcAdminLockLoadSubjects()"><option value="">Choose class</option></select></div>
+          <div><label>Subject</label><select id="adminLockSubject"><option value="">Choose subject</option></select></div>
+          <div><label>Term</label><select id="adminLockTerm"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
+          <div><label>Assessment</label><select id="adminLockAssessment"><option value="T1">CA 1 / Test 1</option><option value="T2">CA 2 / Test 2</option><option value="T3">CA 3 / Test 3</option><option value="Exam">Examination</option></select></div>
+          <div><label>Academic year</label><input id="adminLockYear" placeholder="e.g. 2026/2027"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="danger" onclick="gtmcAdminLockScores()">Lock Assessment</button><button class="sec sm" onclick="gtmcLoadBulkUnlockClasses()">Refresh classes</button></div>
+        <div id="adminLockStatus" class="portal-note" style="margin-top:10px">Teachers can save and synchronise scores. Only the administrator can lock an assessment.</div>
+      </div>
+      <div class="card">
         <h2>Bulk Assessment Correction Unlock</h2>
         <p class="sub">Only locked submissions are included. Teachers who have not submitted are not affected.</p>
         <div class="grid cols-4">
@@ -1893,9 +1906,53 @@ async function deleteTeacher(email) {
 }
 
 async function gtmcLoadBulkUnlockClasses() {
-  const select=q('bulkUnlockClass'); if(!select)return;
-  try { const classes=await loadClasses(); select.innerHTML='<option value="">Choose class</option>'+classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join(''); }
-  catch(e) { select.innerHTML='<option value="">Could not load classes</option>'; }
+  const select=q('bulkUnlockClass'), lockSelect=q('adminLockClass');
+  if(!select&&!lockSelect)return;
+  try {
+    const classes=await loadClasses();
+    const options='<option value="">Choose class</option>'+classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+    if(select)select.innerHTML=options;
+    if(lockSelect)lockSelect.innerHTML=options;
+  } catch(e) {
+    if(select)select.innerHTML='<option value="">Could not load classes</option>';
+    if(lockSelect)lockSelect.innerHTML='<option value="">Could not load classes</option>';
+  }
+}
+async function gtmcAdminLockLoadSubjects() {
+  const className=q('adminLockClass')?.value||'', subject=q('adminLockSubject');
+  if(!subject)return;
+  subject.innerHTML='<option value="">Loading subjects…</option>';
+  if(!className){subject.innerHTML='<option value="">Choose subject</option>';return;}
+  try {
+    const subjects=await loadSubjects(className);
+    subject.innerHTML='<option value="">Choose subject</option>'+subjects.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+  } catch(e) {
+    subject.innerHTML='<option value="">Could not load subjects</option>';
+    toast(e.message,'err');
+  }
+}
+async function gtmcAdminLockScores() {
+  const className=q('adminLockClass')?.value||'';
+  const subject=q('adminLockSubject')?.value||'';
+  const term=q('adminLockTerm')?.value||'';
+  const assessment=q('adminLockAssessment')?.value||'';
+  const academicYear=q('adminLockYear')?.value.trim()||'';
+  if(!className||!subject||!term||!assessment||!academicYear)
+    return toast('Choose the class, subject, term and assessment, and enter the academic year.','err');
+  const label=assessment+' · '+className+' · '+subject+' · '+term+' · '+academicYear;
+  if(!confirm('Lock score entry for '+label+'? All teachers assigned to this class and subject will be blocked from further changes.'))return;
+  const status=q('adminLockStatus');
+  if(status)status.textContent='Checking scores and applying the administrator lock…';
+  try {
+    const result=await api('adminLockScores',{className,subject,term,assessment,academicYear});
+    const message='Assessment locked successfully. '+result.affected+' submission record(s) secured. Teachers can no longer change these scores.';
+    if(status)status.textContent=message;
+    toast('Assessment locked.','ok');
+    await loadSubmissions();
+  } catch(e) {
+    if(status)status.textContent='Lock failed: '+e.message;
+    toast(e.message,'err');
+  }
 }
 function gtmcBulkUnlockScopeChanged() {
   const scope=q('bulkUnlockScope')?.value||'all';
@@ -3934,7 +3991,7 @@ function gtmcScoreSyncPanelHtml_(kind) {
     '<div><small>Database synchronisation progress</small><div class="gtmc-score-progress"><i id="'+kind+'SyncBar"></i></div></div>'+
     '<div class="gtmc-score-status" id="'+kind+'SyncMessage" aria-live="polite">Checking score status…</div>'+
     '<div class="gtmc-score-sync-actions"><button type="button" id="'+kind+'SaveDatabase" onclick="gtmcScoreSaveButton_(\''+kind+'\')">Save Scores to Database</button>'+
-    '<button type="button" class="ok" onclick="'+(kind==='ct'?'ctSubmit(q(\'ctSubject\').value,q(\'ctTerm\').value,q(\'ctSubmitAssessment\').value)':'stSubmit(q(\'stClass\').value,q(\'stSubject\').value,q(\'stTerm\').value,q(\'stSubmitAssessment\').value)')+'">Lock</button></div></section>';
+</div></section>';
 }
 /* Retry pending scores automatically when connectivity/session becomes available.
    A short visible-tab retry also covers the case where the teacher logs in after
@@ -4090,19 +4147,6 @@ async function ctLoadScores() {
   }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
 }
 async function ctSaveCell(inp,subject,term){return gtmcScoreQueueInput_(inp,'ct');}
-async function ctSubmit(subject,term,assessment){
-  if(!assessment)return toast('Choose an assessment to lock.','err');
-  const context=gtmcScoreContext_('ct');
-  await gtmcScoreSyncContext_(context);
-  const box=q('ctScoreCard'),missing=Array.from(box.querySelectorAll('tbody tr[data-student]')).filter(tr=>{const x=tr.querySelector('input[data-f="'+assessment+'"]');return !x||x.value.trim()==='';});
-  if(missing.length)return toast('Cannot lock: '+missing.length+' student(s) have no '+assessment+' score. Check the highlighted score column.','err');
-  const pending=await gtmcScorePending_(context);
-  if(pending.length)return toast('Cannot lock while scores are not synchronised. Reconnect and save them first.','err');
-  if(!confirm('Save and lock '+assessment+' for '+subject+' / '+term+'?'))return;
-  try{await api('submitScores',{className:getClassTeacherClass(),subject,term,assessment,academicYear:context.academicYear});toast(assessment+' locked','ok');}
-  catch(e){toast(e.message,'err');}
-}
-
 /* ============================================================
    SUBJECT TEACHER RENDERER
    ============================================================ */
@@ -4213,19 +4257,6 @@ async function stLoadScores() {
   }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
 }
 async function stSaveCell(inp,className,subject,term){return gtmcScoreQueueInput_(inp,'st');}
-async function stSubmit(className,subject,term,assessment){
-  if(!assessment)return toast('Choose an assessment to lock.','err');
-  const context=gtmcScoreContext_('st');
-  await gtmcScoreSyncContext_(context);
-  const box=q('stScoreCard'),missing=Array.from(box.querySelectorAll('tbody tr[data-student]')).filter(tr=>{const x=tr.querySelector('input[data-f="'+assessment+'"]');return !x||x.value.trim()==='';});
-  if(missing.length)return toast('Cannot lock: '+missing.length+' student(s) have no '+assessment+' score.','err');
-  const pending=await gtmcScorePending_(context);
-  if(pending.length)return toast('Cannot lock while scores are not synchronised. Reconnect and save them first.','err');
-  if(!confirm('Save and lock '+assessment+' for '+subject+' / '+className+' / '+term+'?'))return;
-  try{await api('submitScores',{className,subject,term,assessment,academicYear:context.academicYear});toast(assessment+' locked','ok');}
-  catch(e){toast(e.message,'err');}
-}
-
 async function stLoadHistory() {
   const box = q('stHistory'); if (!box) return;
   try {
