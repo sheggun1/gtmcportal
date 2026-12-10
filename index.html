@@ -1354,7 +1354,7 @@ async function renderAdmin() {
           <div><label>Term</label><select id="ctAnalysisTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
           <div><label>Assessment</label><select id="ctAnalysisAssessment"><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option></select></div>
         </div>
-        <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('ct')">Analyse Submissions</button><button class="ok" id="ctAnalysisSyncBtn" onclick="gtmcSyncAnalysisScores_('ct')">Synchronise Scores</button></div>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="sec" id="ctAnalysisLoadBtn" onclick="gtmcPreloadSubmissionAnalysis_('ct')">Load Data</button><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('ct')">Analyse Submissions</button><button class="ok" id="ctAnalysisSyncBtn" onclick="gtmcSyncAnalysisScores_('ct')">Synchronise Scores</button></div>
         <div id="ctAnalysisResult" style="margin-top:14px"><div class="empty">Choose the subject, term and assessment, then analyse.</div></div>
       </div>
     </div>
@@ -3958,9 +3958,45 @@ async function gtmcSyncAnalysisScores_(kind){
       if(after===0)toast(before+' locally saved score(s) synchronised to the database.','ok');
       else toast((before-after)+' score(s) synchronised; '+after+' still waiting. '+(ok?'Try again if needed.':'Check your connection and try again.'),'err');
     }
-    await gtmcLoadSubmissionAnalysis_(kind);
+    delete GTMC_ANALYSIS_CACHE_[gtmcAnalysisKey_(kind)];\n    if(await gtmcPreloadSubmissionAnalysis_(kind))await gtmcLoadSubmissionAnalysis_(kind);
   }catch(e){toast('Synchronisation failed: '+e.message,'err');}
   finally{if(btn){btn.disabled=false;btn.textContent='Synchronise Scores';}}
+}
+const GTMC_ANALYSIS_CACHE_={};
+function gtmcAnalysisKey_(kind){
+  const isCT=kind==='ct';
+  return JSON.stringify({
+    kind,
+    className:isCT?getClassTeacherClass():q('stAnalysisClass')?.value||'',
+    subject:q(isCT?'ctAnalysisSubject':'stAnalysisSubject')?.value||'',
+    term:q(isCT?'ctAnalysisTerm':'stAnalysisTerm')?.value||'',
+    assessment:q(isCT?'ctAnalysisAssessment':'stAnalysisAssessment')?.value||''
+  });
+}
+async function gtmcPreloadSubmissionAnalysis_(kind){
+  const isCT=kind==='ct';
+  const className=isCT?getClassTeacherClass():q('stAnalysisClass')?.value;
+  const subject=q(isCT?'ctAnalysisSubject':'stAnalysisSubject')?.value;
+  const term=q(isCT?'ctAnalysisTerm':'stAnalysisTerm')?.value;
+  const result=q(isCT?'ctAnalysisResult':'stAnalysisResult');
+  const btn=q(isCT?'ctAnalysisLoadBtn':'stAnalysisLoadBtn');
+  if(!className||!subject||!term){toast('Select the class, subject and term first.','err');return false;}
+  if(btn){btn.disabled=true;btn.textContent='Loading…';}
+  if(result)result.innerHTML='<div class="empty">Loading students and saved scores…</div>';
+  try{
+    const [students,scores]=await Promise.all([
+      api('getStudents',{className}),
+      api('getScores',{className,subject,term})
+    ]);
+    GTMC_ANALYSIS_CACHE_[gtmcAnalysisKey_(kind)]={students,scores,loadedAt:Date.now()};
+    if(result)result.innerHTML='<div class="empty">Data loaded successfully. Click Analyse Submissions to view the missing students.</div>';
+    toast('Student list and database scores loaded. You can now analyse submissions.','ok');
+    return true;
+  }catch(e){
+    if(result)result.innerHTML=`<div class="empty">${esc(e.message)}</div>`;
+    toast('Unable to load analysis data: '+e.message,'err');
+    return false;
+  }finally{if(btn){btn.disabled=false;btn.textContent='Load Data';}}
 }
 async function gtmcLoadSubmissionAnalysis_(kind){
   const isCT=kind==='ct';
@@ -3970,12 +4006,11 @@ async function gtmcLoadSubmissionAnalysis_(kind){
   const assessment=q(isCT?'ctAnalysisAssessment':'stAnalysisAssessment')?.value;
   const result=q(isCT?'ctAnalysisResult':'stAnalysisResult');
   if(!className||!subject||!term||!assessment){toast('Select the class, subject, term and assessment.','err');return;}
+  const cached=GTMC_ANALYSIS_CACHE_[gtmcAnalysisKey_(kind)];
+  if(!cached){toast('Please click Load Data first for the selected class, subject and term.','err');return;}
   result.innerHTML='<div class="empty">Analysing student submissions…</div>';
   try{
-    const [students,scores]=await Promise.all([
-      api('getStudents',{className}),
-      api('getScores',{className,subject,term})
-    ]);
+    const {students,scores}=cached;
     const context={...gtmcScoreContext_(kind),className,subject,term};
     const scoreMap=await gtmcScoreRestorePending_(students,scores,context);
     const missing=students.filter(st=>{
@@ -4065,7 +4100,7 @@ async function renderSubjectTeacher() {
           <div><label>Term</label><select id="stAnalysisTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
           <div><label>Assessment</label><select id="stAnalysisAssessment"><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option></select></div>
         </div>
-        <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('st')">Analyse Submissions</button><button class="ok" id="stAnalysisSyncBtn" onclick="gtmcSyncAnalysisScores_('st')">Synchronise Scores</button></div>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="sec" id="stAnalysisLoadBtn" onclick="gtmcPreloadSubmissionAnalysis_('st')">Load Data</button><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('st')">Analyse Submissions</button><button class="ok" id="stAnalysisSyncBtn" onclick="gtmcSyncAnalysisScores_('st')">Synchronise Scores</button></div>
         <div id="stAnalysisResult" style="margin-top:14px"><div class="empty">Choose the class, subject, term and assessment, then analyse.</div></div>
       </div>
     </div>
