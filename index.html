@@ -3787,7 +3787,10 @@ function gtmcScoreContext_(kind) {
   return {userEmail:gtmcScoreUserKey_(),className,subject,term,academicYear:q(kind==='ct'?'ctYear':'stYear')?.value||q('ctPerfYear')?.value||'2026/2027'};
 }
 function gtmcScoreSameContext_(r,c) {
-  return r.userEmail===c.userEmail&&r.className===c.className&&r.subject===c.subject&&r.term===c.term;
+  return String(r.userEmail||'').trim().toLowerCase()===String(c.userEmail||'').trim().toLowerCase()&&
+    String(r.className||'').trim()===String(c.className||'').trim()&&
+    String(r.subject||'').trim()===String(c.subject||'').trim()&&
+    String(r.term||'').trim()===String(c.term||'').trim();
 }
 async function gtmcScorePending_(context) {
   const all=await gtmcScoreQueueAll_();
@@ -3867,7 +3870,7 @@ async function gtmcScoreSyncAllForUser_() {
   if(!navigator.onLine||!S||!S.token)return;
   const email=gtmcScoreUserKey_(),all=await gtmcScoreQueueAll_();
   const contexts=[];
-  all.filter(r=>r.userEmail===email).forEach(r=>{
+  all.filter(r=>String(r.userEmail||'').trim().toLowerCase()===String(email||'').trim().toLowerCase()).forEach(r=>{
     if(!contexts.some(c=>gtmcScoreSameContext_(r,c)))contexts.push(r);
   });
   for(const c of contexts)await gtmcScoreSyncContext_(c);
