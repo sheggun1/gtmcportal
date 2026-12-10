@@ -3772,7 +3772,7 @@ function gtmcScoreSameContext_(r,c) {
 }
 async function gtmcScorePending_(context) {
   const all=await gtmcScoreQueueAll_();
-  return all.filter(r=>(!context||gtmcScoreSameContext_(r,context)));
+  return all.filter(r=>!context||gtmcScoreSameContext_(r,context));
 }
 async function gtmcScoreRenderStatus_(kind) {
   const box=q(kind==='ct'?'ctScoreCard':'stScoreCard');if(!box)return;
