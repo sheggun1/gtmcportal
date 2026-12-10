@@ -3780,14 +3780,14 @@ const GTMC_SCORE_DB_NAME = 'gtmc-score-cache-v1';
 const GTMC_SCORE_STORE = 'pendingScores';
 const GTMC_SCORE_FALLBACK_KEY = 'gtmc_pending_scores_v1';
 const GTMC_SCORE_SYNC_TIMERS = {};
-let GTMC_SCORE_SYNC_RUNNING = false;
+let GTMC_SCORE_SYNC_QUEUE = Promise.resolve();
 let GTMC_SCORE_LAST_LOCAL_WRITE = Promise.resolve();
 
 function gtmcScoreUserKey_() {
   return String((S && S.user && (S.user.email || S.user.id)) || '').trim().toLowerCase();
 }
 function gtmcScoreRecordId_(r) {
-  return [r.userEmail,r.className,r.subject,r.term,r.studentId,r.field].map(v=>encodeURIComponent(String(v||''))).join('|');
+  return [r.userEmail,r.className,r.subject,r.term,r.academicYear,r.studentId,r.field].map(v=>encodeURIComponent(String(v||''))).join('|');
 }
 function gtmcScoreOpenDb_() {
   return new Promise((resolve,reject)=>{
@@ -3847,7 +3847,8 @@ function gtmcScoreSameContext_(r,c) {
   return String(r.userEmail||'').trim().toLowerCase()===String(c.userEmail||'').trim().toLowerCase()&&
     String(r.className||'').trim()===String(c.className||'').trim()&&
     String(r.subject||'').trim()===String(c.subject||'').trim()&&
-    String(r.term||'').trim()===String(c.term||'').trim();
+    String(r.term||'').trim()===String(c.term||'').trim()&&
+    String(r.academicYear||'').trim()===String(c.academicYear||'').trim();
 }
 async function gtmcScorePending_(context) {
   const all=await gtmcScoreQueueAll_();
@@ -3897,28 +3898,37 @@ async function gtmcScoreRenderStatus_(kind) {
   const status=box.querySelector('#'+kind+'SyncMessage');
   if(status)status.textContent=notSynced?(navigator.onLine?'Some scores are waiting to synchronise.':'Offline: pending scores are saved on this device.'):'All entered scores are synchronised with the database.';
 }
-async function gtmcScoreSyncContext_(context) {
+function gtmcScoreSyncContext_(context) {
+  // Queue every context instead of dropping requests that arrive during another sync.
+  const task=GTMC_SCORE_SYNC_QUEUE.catch(()=>{}).then(()=>gtmcScoreSyncContextNow_(context));
+  GTMC_SCORE_SYNC_QUEUE=task.catch(()=>{});
+  return task;
+}
+async function gtmcScoreSyncContextNow_(context) {
   await GTMC_SCORE_LAST_LOCAL_WRITE.catch(()=>{});
-  if(GTMC_SCORE_SYNC_RUNNING)return false;
   if(!navigator.onLine||!S||!S.token)return false;
-  GTMC_SCORE_SYNC_RUNNING=true;
   let ok=true,lastError='';
   try {
     const all=await gtmcScoreQueueAll_();
-    const pending=all.filter(r=>String(r.userEmail||'').trim().toLowerCase()===String(context.userEmail||'').trim().toLowerCase()&&gtmcScoreSameContext_(r,context)).sort((a,b)=>a.updatedAt-b.updatedAt);
+    const pending=all.filter(r=>gtmcScoreSameContext_(r,context)).sort((a,b)=>a.updatedAt-b.updatedAt);
     for(const r of pending){
       try{
-        const result=await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
+        await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
         const latest=await gtmcScoreQueueAll_(),still=latest.find(x=>x.id===r.id);
         if(still&&still.updatedAt===r.updatedAt)await gtmcScoreQueueDelete_(r.id);
       }catch(e){ok=false;lastError=e&&e.message?e.message:String(e);break;}
     }
-  } finally {GTMC_SCORE_SYNC_RUNNING=false;}
+  } finally {}
   const kind=q('ctScoreCard')?.querySelector('.gtmc-score-sync')?'ct':(q('stScoreCard')?.querySelector('.gtmc-score-sync')?'st':'');
   if(kind){
     await gtmcScoreRenderStatus_(kind);
     const status=q(kind==='ct'?'ctScoreCard':'stScoreCard')?.querySelector('#'+kind+'SyncMessage');
-    if(status&&lastError)status.textContent='Synchronisation failed: '+lastError+'. Your browser copy is retained; the portal will retry automatically.';
+    if(status&&lastError){
+      const expired=/correction window has expired/i.test(lastError);
+      status.textContent=expired
+        ?'Not synchronised: the correction window expired before these scores reached the database. Your browser copy is retained. Ask the administrator to reopen the correction window, then synchronise again.'
+        :'Synchronisation failed: '+lastError+'. Your browser copy is retained; the portal will retry automatically.';
+    }
   }
   if(lastError)console.warn('GTMC score synchronisation failed:',lastError,context);
   return ok;
@@ -3932,6 +3942,11 @@ async function gtmcScoreSyncAllForUser_() {
   });
   for(const c of contexts)await gtmcScoreSyncContext_(c);
 }
+// Retry browser-saved scores after connectivity returns or the teacher revisits the portal.
+window.addEventListener('online',()=>{if(S&&S.token)gtmcScoreSyncAllForUser_().catch(e=>console.warn('GTMC reconnect sync failed:',e));});
+window.addEventListener('focus',()=>{if(S&&S.token&&navigator.onLine)gtmcScoreSyncAllForUser_().catch(e=>console.warn('GTMC focus sync failed:',e));});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&S.token&&navigator.onLine)gtmcScoreSyncAllForUser_().catch(e=>console.warn('GTMC visibility sync failed:',e));});
+
 async function gtmcScoreQueueInput_(inp,kind) {
   const max=inp.dataset.f==='Exam'?70:10,value=inp.value.trim();
   if(value!==''&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>max)){
@@ -3955,7 +3970,7 @@ async function gtmcScoreQueueInput_(inp,kind) {
 async function gtmcScoreRestorePending_(students,scores,context) {
   const map={};(scores||[]).forEach(s=>map[s.student_id]=Object.assign({},s));
   const all=await gtmcScoreQueueAll_();
-  all.filter(r=>r.userEmail===context.userEmail&&gtmcScoreSameContext_(r,context)).forEach(r=>{
+  all.filter(r=>String(r.userEmail||'').trim().toLowerCase()===String(context.userEmail||'').trim().toLowerCase()&&gtmcScoreSameContext_(r,context)).forEach(r=>{
     if(!map[r.studentId])map[r.studentId]={student_id:r.studentId};
     map[r.studentId][r.field]=r.value;
   });
