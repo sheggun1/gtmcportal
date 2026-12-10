@@ -3780,6 +3780,17 @@ async function gtmcScoreRenderStatus_(kind) {
   const rows=Array.from(box.querySelectorAll('tbody tr[data-student]'));
   if(!rows.length)return;
   const pending=await gtmcScorePending_(context);
+  const set=(id,v)=>{const el=box.querySelector('#'+id);if(el)el.textContent=String(v);};
+  const total=rows.length;
+  ['T1','T2','T3'].forEach((assessment,i)=>{
+    let count=0;
+    rows.forEach(tr=>{const inp=tr.querySelector('input[data-f="'+assessment+'"]');if(inp&&inp.value.trim()!=='')count++;});
+    const remaining=Math.max(0,total-count);
+    set(kind+'CA'+(i+1)+'Entered',count);
+    set(kind+'CA'+(i+1)+'Remaining',remaining);
+    const bar=box.querySelector('#'+kind+'CA'+(i+1)+'Bar');
+    if(bar)bar.style.width=(total?Math.round(count/total*100):0)+'%';
+  });
   const pendingSet=new Set(pending.filter(r=>r.field===field).map(r=>String(r.studentId)));
   let entered=0,notEntered=0,notSynced=0;
   rows.forEach(tr=>{
@@ -3787,8 +3798,7 @@ async function gtmcScoreRenderStatus_(kind) {
     if(inp&&inp.value.trim()!==''){entered++;if(pendingSet.has(String(tr.dataset.student)))notSynced++;}
     else notEntered++;
   });
-  const synced=Math.max(0,entered-notSynced),total=rows.length,pct=total?Math.round(entered/total*100):0,syncPct=total?Math.round(synced/total*100):0;
-  const set=(id,v)=>{const el=box.querySelector('#'+id);if(el)el.textContent=String(v);};
+  const synced=Math.max(0,entered-notSynced),pct=total?Math.round(entered/total*100):0,syncPct=total?Math.round(synced/total*100):0;
   set(kind+'CurrentAssessment',({'T1':'CA 1 (T1)','T2':'CA 2 (T2)','T3':'CA 3 (T3)','Exam':'Exam'}[field]||field));
   set(kind+'EnteredCount',entered+' of '+total+' students');
   set(kind+'Entered',entered+'/'+total);set(kind+'Missing',notEntered);set(kind+'Synced',synced);set(kind+'Pending',notSynced);
@@ -3874,6 +3884,9 @@ function gtmcScoreSyncPanelHtml_(kind) {
     '<div class="gtmc-score-sync-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px">'+
     '<div class="gtmc-score-sync-stat"><span>Assessment currently being entered</span><strong id="'+kind+'CurrentAssessment">CA 1 (T1)</strong></div>'+
     '<div class="gtmc-score-sync-stat"><span>Students entered for this assessment</span><strong id="'+kind+'EnteredCount">0 of 0 students</strong></div></div>'+
+    '<div class="gtmc-score-sync-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">'+
+    ['CA1','CA2','CA3'].map((label,i)=>'<div class="gtmc-score-sync-stat"><span>'+label+'</span><strong><b id="'+kind+label+'Entered">0</b> entered</strong><span><b id="'+kind+label+'Remaining">0</b> students remaining</span><div class="gtmc-score-progress"><i id="'+kind+label+'Bar"></i></div></div>').join('')+
+    '</div>'+
     '<div class="gtmc-score-sync-grid">'+
     '<div class="gtmc-score-sync-stat"><span>Scores entered</span><strong id="'+kind+'Entered">0/0</strong></div>'+
     '<div class="gtmc-score-sync-stat"><span>Not entered</span><strong id="'+kind+'Missing">0</strong></div>'+
