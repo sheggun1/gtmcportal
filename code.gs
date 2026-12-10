@@ -1314,7 +1314,10 @@ function assessmentLockState_(className, subject, term, assessment, user, academ
         return { editable: false, state: 'correction_restricted', message: 'This correction window is authorised for another teacher. Contact the administrator.' };
       }
       const deadline = specific.deadline ? new Date(specific.deadline).getTime() : NaN;
-      if (!isFinite(deadline) || deadline <= Date.now()) return { editable: false, state: 'expired', message: 'The authorised correction window has expired.' };
+      if (!isFinite(deadline) || deadline <= Date.now()) {
+        submissionSet_(sh, specific.rowNum, map, { status: 'locked' });
+        return { editable: false, state: 'expired', message: 'The authorised correction window has expired. Ask the administrator to reopen it before synchronising pending scores.' };
+      }
       return { editable: true, state: 'correction_open', deadline: new Date(deadline).toISOString() };
     }
   }
@@ -1778,11 +1781,38 @@ function bulkUnlockSubmittedAssessments(p, token) {
   return { success: true, unlocked: unlocked, skipped: skipped, assessment: assessment, correctionDeadline: deadline.toISOString(), affected: affected };
 }
 
+function expireCorrectionWindows_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let expired = 0;
+  try {
+    const sh = getSheet('Submissions');
+    const data = sh.getDataRange().getValues();
+    if (data.length < 2) return 0;
+    const map = submissionHeadersMap_(sh).map;
+    const now = Date.now();
+    for (let i = 1; i < data.length; i++) {
+      const status = String(submissionValue_(data[i], map, 'status') || '').trim().toLowerCase();
+      if (status !== 'correction_open') continue;
+      const rawDeadline = submissionValue_(data[i], map, 'correction_deadline');
+      const deadline = rawDeadline ? new Date(rawDeadline).getTime() : NaN;
+      if (!isFinite(deadline) || deadline <= now) {
+        submissionSet_(sh, i + 1, map, { status: 'locked' });
+        expired++;
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  if (expired) logAudit('system', 'expireCorrectionWindows', { expiredRecords: expired });
+  return expired;
+}
 function getSubmissions(p, token) {
   const user = verifyToken(token);
   if (!hasRole_(user, 'admin') && !hasRole_(user, 'class_teacher') && !hasRole_(user, 'subject_teacher')) throw new Error('Permission denied.');
+  expireCorrectionWindows_();
   let rows = sheetToObjects(getSheet('Submissions'));
-  if (!hasRole_(user, 'admin')) rows = rows.filter(function (r) { return String(r.teacher_email) === String(user.email); });
+  if (!hasRole_(user, 'admin')) rows = rows.filter(function (r) { return String(r.teacher_email).toLowerCase() === String(user.email).toLowerCase(); });
   if (p.status) rows = rows.filter(function (r) { return String(r.status) === String(p.status); });
   if (p.className) rows = rows.filter(function (r) { return String(r.class) === String(p.className); });
   if (p.subject) rows = rows.filter(function (r) { return String(r.subject) === String(p.subject); });
