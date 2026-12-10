@@ -1243,6 +1243,16 @@ function assertTeacherClassSubjectAccess_(user, className, subject) {
     assertClassTeacherOwnClass_(user, className, 'You can only access your assigned class.');
   }
 
+  if (isSubjectTeacher && !(isClassTeacher && isSubjectTeacher) && className) {
+    const assignedClasses = splitAssignmentList_(user.class);
+    const ownClass = getAssignedTeacherClass_(user).toLowerCase();
+    if (ownClass && assignedClasses.indexOf(ownClass) === -1) assignedClasses.push(ownClass);
+    const requestedClass = String(className || '').trim().toLowerCase();
+    if (assignedClasses.length && assignedClasses.indexOf(requestedClass) === -1) {
+      throw new Error('You can only access classes assigned to you as a subject teacher.');
+    }
+  }
+
   if (isSubjectTeacher) {
     const assigned = splitAssignmentList_(user.subjects);
     if (!assigned.length) throw new Error('No subjects are assigned to this account. Contact the administrator.');
@@ -1846,7 +1856,10 @@ function getSubmissions(p, token) {
   if (!hasRole_(user, 'admin') && !hasRole_(user, 'class_teacher') && !hasRole_(user, 'subject_teacher')) throw new Error('Permission denied.');
   expireCorrectionWindows_();
   let rows = sheetToObjects(getSheet('Submissions'));
-  if (!hasRole_(user, 'admin')) rows = rows.filter(function (r) { return String(r.teacher_email).toLowerCase() === String(user.email).toLowerCase(); });
+  if (!hasRole_(user, 'admin')) rows = rows.filter(function (r) {
+    if (String(r.teacher_email).toLowerCase() !== String(user.email).toLowerCase()) return false;
+    try { assertTeacherClassSubjectAccess_(user, r.class, r.subject); return true; } catch (e) { return false; }
+  });
   if (p.status) rows = rows.filter(function (r) { return String(r.status) === String(p.status); });
   if (p.className) rows = rows.filter(function (r) { return String(r.class) === String(p.className); });
   if (p.subject) rows = rows.filter(function (r) { return String(r.subject) === String(p.subject); });
