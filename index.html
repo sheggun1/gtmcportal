@@ -3925,7 +3925,26 @@ function gtmcScoreSyncPanelHtml_(kind) {
     '<div class="gtmc-score-sync-actions"><button type="button" id="'+kind+'SaveDatabase" onclick="gtmcScoreSaveButton_(\''+kind+'\')">Save Scores to Database</button>'+
     '<button type="button" class="ok" onclick="'+(kind==='ct'?'ctSubmit(q(\'ctSubject\').value,q(\'ctTerm\').value,q(\'ctSubmitAssessment\').value)':'stSubmit(q(\'stClass\').value,q(\'stSubject\').value,q(\'stTerm\').value,q(\'stSubmitAssessment\').value)')+'">Lock</button></div></section>';
 }
-window.addEventListener('online',()=>{setTimeout(()=>gtmcScoreSyncAllForUser_(),300);});
+/* Retry pending scores automatically when connectivity/session becomes available.
+   A short visible-tab retry also covers the case where the teacher logs in after
+   the browser's online event has already fired, or a previous request failed. */
+let GTMC_SCORE_AUTO_SYNC_TIMER_=null;
+function gtmcScheduleAutomaticScoreSync_(delay=250){
+  if(!navigator.onLine||!S||!S.token)return;
+  clearTimeout(GTMC_SCORE_AUTO_SYNC_TIMER_);
+  GTMC_SCORE_AUTO_SYNC_TIMER_=setTimeout(()=>{
+    if(document.visibilityState==='hidden')return;
+    gtmcScoreSyncAllForUser_().catch(e=>console.warn('GTMC automatic score sync failed:',e));
+  },delay);
+}
+window.addEventListener('online',()=>gtmcScheduleAutomaticScoreSync_(300));
+window.addEventListener('focus',()=>gtmcScheduleAutomaticScoreSync_(150));
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')gtmcScheduleAutomaticScoreSync_(150);
+});
+/* Periodic retry ensures temporarily failed uploads are retried without teacher action. */
+setInterval(()=>gtmcScheduleAutomaticScoreSync_(0),15000);
+window.addEventListener('load',()=>gtmcScheduleAutomaticScoreSync_(500));
 
 async function gtmcFillAnalysisSubjects_(){
   const cls=q('stAnalysisClass')?.value;
