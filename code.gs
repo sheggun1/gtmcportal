@@ -213,6 +213,7 @@ function route(action, p) {
     case 'saveScore':           return saveScore(p, p.token);
     case 'getStudentScores':    return getStudentScores(p, p.token);
     case 'submitScores':        return submitScores(p, p.token);
+    case 'adminLockScores':     return adminLockScores(p, p.token);
     case 'unlockScores':        return unlockScores(p, p.token);
     case 'bulkUnlockSubmittedAssessments': return bulkUnlockSubmittedAssessments(p, p.token);
     case 'getSubmissions':      return getSubmissions(p, p.token);
@@ -1540,7 +1541,7 @@ function upsertSubmission_(values, criteria) {
 }
 
 function submitScores(p, token) {
-  const user = requireRole(token, ['subject_teacher', 'class_teacher', 'admin']);
+  const user = requireRole(token, ['admin']);
   const className = String(p.className || '').trim(), subject = String(p.subject || '').trim(), term = String(p.term || '').trim();
   if (!className || !subject || !term) throw new Error('className, subject, term required');
   if (CLASSES.indexOf(className) === -1) throw new Error('Unknown class');
@@ -1611,6 +1612,59 @@ function submitScores(p, token) {
   logAudit(user.email, 'submitScoresLegacy', { className: className, subject: subject, term: term });
   return { success: true, locked: true, legacy: true };
   */
+}
+
+function adminLockScores(p, token) {
+  const admin = requireRole(token, ['admin']);
+  const className = String(p.className || '').trim();
+  const subject = String(p.subject || '').trim();
+  const term = String(p.term || '').trim();
+  const assessment = normalizeAssessment_(p.assessment || '');
+  const academicYear = String(p.academicYear || '').trim();
+  if (!className || CLASSES.indexOf(className) === -1) throw new Error('Choose a valid class.');
+  if (!subject || subjectsForClass(className).indexOf(subject) === -1) throw new Error('Choose a valid subject for this class.');
+  if (TERMS.indexOf(term) === -1) throw new Error('Choose a valid term.');
+  if (!assessment) throw new Error('Choose T1, T2, T3 or Exam.');
+  if (!academicYear) throw new Error('Enter the academic year.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let affected = 0;
+  const now = new Date();
+  try {
+    validateAssessmentScoresComplete_(className, subject, term, assessment);
+    const sh = getSheet('Submissions');
+    const data = sh.getDataRange().getValues();
+    const hm = submissionHeadersMap_(sh), map = hm.map;
+    for (let i = 1; i < data.length; i++) {
+      if (!submissionMatches_(data[i], map, {
+        className: className, subject: subject, term: term,
+        assessment: assessment, academicYear: academicYear
+      })) continue;
+      submissionSet_(sh, i + 1, map, {
+        status: 'locked', timestamp: now, assessment: assessment,
+        academic_year: academicYear, correction_deadline: '',
+        submitted_by: admin.email, resubmitted_at: '', resubmitted_by: ''
+      });
+      affected++;
+    }
+    if (!affected) {
+      upsertSubmission_({
+        teacher_email: '', class: className, subject: subject, term: term,
+        status: 'locked', timestamp: now, assessment: assessment,
+        academic_year: academicYear, submitted_by: admin.email,
+        correction_deadline: ''
+      }, {
+        className: className, subject: subject, term: term,
+        assessment: assessment, academicYear: academicYear
+      });
+      affected = 1;
+    }
+  } finally { lock.releaseLock(); }
+  logAudit(admin.email, 'adminLockScores', {
+    className: className, subject: subject, term: term,
+    assessment: assessment, academicYear: academicYear, affectedRecords: affected
+  });
+  return { success: true, locked: true, affected: affected };
 }
 
 function unlockScores(p, token) {
