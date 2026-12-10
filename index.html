@@ -3958,7 +3958,8 @@ async function gtmcSyncAnalysisScores_(kind){
       if(after===0)toast(before+' locally saved score(s) synchronised to the database.','ok');
       else toast((before-after)+' score(s) synchronised; '+after+' still waiting. '+(ok?'Try again if needed.':'Check your connection and try again.'),'err');
     }
-    delete GTMC_ANALYSIS_CACHE_[gtmcAnalysisKey_(kind)];\n    if(await gtmcPreloadSubmissionAnalysis_(kind))await gtmcLoadSubmissionAnalysis_(kind);
+    delete GTMC_ANALYSIS_CACHE_[gtmcAnalysisKey_(kind)];
+    if(await gtmcPreloadSubmissionAnalysis_(kind))await gtmcLoadSubmissionAnalysis_(kind);
   }catch(e){toast('Synchronisation failed: '+e.message,'err');}
   finally{if(btn){btn.disabled=false;btn.textContent='Synchronise Scores';}}
 }
