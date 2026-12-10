@@ -234,6 +234,8 @@ function route(action, p) {
     case 'adminGetAuditLogs':   return adminGetAuditLogs(p, p.token);
     case 'adminCreateAcademicArchive': return adminCreateAcademicArchive(p, p.token);
     case 'adminCreateRecoveryCopy': return adminCreateRecoveryCopy(p, p.token);
+    case 'adminGetTeacherAccessControl': return adminGetTeacherAccessControl_(p, p.token);
+    case 'adminSetTeacherAccessControl': return adminSetTeacherAccessControl_(p, p.token);
     case 'getTeachers':         return getTeachers(p.token);
     case 'createTeacher':       return createTeacher(p, p.token);
     case 'deleteTeacher':       return deleteTeacher(p.email, p.token);
@@ -1248,6 +1250,9 @@ function assertTeacherClassSubjectAccess_(user, className, subject) {
       throw new Error('You can only access your assigned subjects.');
     }
   }
+  if (subject && typeof gtmcAssertTeacherAccessOverride_ === 'function') {
+    gtmcAssertTeacherAccessOverride_(user, className, subject);
+  }
   return true;
 }
 function assessmentFromField_(field) {
@@ -1848,6 +1853,89 @@ function getSubmissions(p, token) {
   if (p.term) rows = rows.filter(function (r) { return String(r.term) === String(p.term); });
   if (p.assessment) rows = rows.filter(function (r) { return String(r.assessment || '') === normalizeAssessment_(p.assessment); });
   return rows;
+}
+
+
+/* ============ ADMIN TEACHER ACCESS CONTROL ============ */
+function gtmcTeacherAccessSheet_() {
+  var ss = openSS(), sh = ss.getSheetByName('TeacherAccessControl');
+  var headers = ['teacher_email','class_name','subject','blocked','updated_at','updated_by'];
+  if (!sh) { sh = ss.insertSheet('TeacherAccessControl'); sh.appendRow(headers); }
+  else if (sh.getLastRow() === 0) sh.appendRow(headers);
+  return sh;
+}
+function gtmcTeacherAccessKey_(email, className, subject) {
+  return [email, className, subject].map(function(v){return String(v||'').trim().toLowerCase();}).join('|');
+}
+function gtmcTeacherAccessRows_() {
+  var sh=gtmcTeacherAccessSheet_(), values=sh.getDataRange().getValues();
+  var h=values[0].map(function(x){return String(x||'').trim().toLowerCase();}), ix={};
+  h.forEach(function(x,i){ix[x]=i;});
+  return values.slice(1).map(function(r){return {
+    email:String(r[ix.teacher_email]||'').trim().toLowerCase(),
+    className:String(r[ix.class_name]||'').trim(),
+    subject:String(r[ix.subject]||'').trim(),
+    blocked:r[ix.blocked]===true || String(r[ix.blocked]).toLowerCase()==='true',
+    rowNum:values.indexOf(r)+1
+  };}).filter(function(x){return x.email&&x.className&&x.subject;});
+}
+function gtmcTeacherAccessClasses_(u) {
+  var roles=roleList_(u), out=[];
+  if (roles.indexOf('subject_teacher')>=0) {
+    out=splitAssignmentList_(u.class);
+    var own=String(getAssignedTeacherClass_(u)||'').trim();
+    if(own&&out.indexOf(own.toLowerCase())<0)out.push(own.toLowerCase());
+    if(!out.length)out=CLASSES.map(function(x){return x.toLowerCase();});
+  } else if (roles.indexOf('class_teacher')>=0) {
+    var cls=String(getAssignedTeacherClass_(u)||'').trim();
+    if(cls)out=[cls.toLowerCase()];
+  }
+  return CLASSES.filter(function(c){return out.indexOf(c.toLowerCase())>=0;});
+}
+function gtmcTeacherAccessSubjects_(u, className) {
+  var assigned=splitAssignmentList_(u.subjects), isSubject=hasRole_(u,'subject_teacher');
+  return subjectsForClass(className).filter(function(s){
+    return !isSubject || assigned.indexOf(s.toLowerCase())>=0;
+  });
+}
+function adminGetTeacherAccessControl_(p, token) {
+  requireRole(token,['admin']);
+  var users=sheetToObjects(getSheet('Users')), denies=gtmcTeacherAccessRows_(), rows=[];
+  users.forEach(function(u){
+    var roles=roleList_(u);
+    if(roles.indexOf('subject_teacher')<0&&roles.indexOf('class_teacher')<0)return;
+    var email=String(u.email||'').trim().toLowerCase();
+    gtmcTeacherAccessClasses_(u).forEach(function(c){
+      gtmcTeacherAccessSubjects_(u,c).forEach(function(s){
+        var denied=denies.some(function(d){return d.email===email&&d.className.toLowerCase()===c.toLowerCase()&&d.subject.toLowerCase()===s.toLowerCase()&&d.blocked;});
+        rows.push({email:email,name:String(u.name||''),role:String(u.role||''),className:c,subject:s,blocked:denied,active:u.active===true||String(u.active).toLowerCase()==='true'});
+      });
+    });
+  });
+  rows.sort(function(a,b){return a.name.localeCompare(b.name)||a.className.localeCompare(b.className)||a.subject.localeCompare(b.subject);});
+  return {rows:rows,totalTeachers:users.filter(function(u){var r=roleList_(u);return r.indexOf('subject_teacher')>=0||r.indexOf('class_teacher')>=0;}).length,blocked:rows.filter(function(r){return r.blocked;}).length};
+}
+function adminSetTeacherAccessControl_(p, token) {
+  var admin=requireRole(token,['admin']);
+  var email=String(p.email||'').trim().toLowerCase(), cls=String(p.className||'').trim(), subject=String(p.subject||'').trim(), blocked=p.blocked===true;
+  if(!email||CLASSES.indexOf(cls)<0||!subject||subjectsForClass(cls).indexOf(subject)<0)throw new Error('Choose a valid teacher, class and subject.');
+  var users=sheetToObjects(getSheet('Users')), user=users.filter(function(u){return String(u.email||'').trim().toLowerCase()===email;})[0];
+  if(!user||(!hasRole_(user,'subject_teacher')&&!hasRole_(user,'class_teacher')))throw new Error('Teacher account not found.');
+  var validClasses=gtmcTeacherAccessClasses_(user), validSubjects=gtmcTeacherAccessSubjects_(user,cls);
+  if(validClasses.indexOf(cls)<0||validSubjects.indexOf(subject)<0)throw new Error('This class and subject are not currently assigned to this teacher.');
+  var sh=gtmcTeacherAccessSheet_(), data=sh.getDataRange().getValues(), hm=data[0].map(function(x){return String(x||'').trim().toLowerCase();}), ix={};
+  hm.forEach(function(x,i){ix[x]=i;});
+  var row=-1;
+  for(var i=1;i<data.length;i++)if(gtmcTeacherAccessKey_(data[i][ix.teacher_email],data[i][ix.class_name],data[i][ix.subject])===gtmcTeacherAccessKey_(email,cls,subject)){row=i+1;break;}
+  var vals=[email,cls,subject,blocked,new Date(),admin.email];
+  if(row<0)sh.appendRow(vals);else sh.getRange(row,1,1,vals.length).setValues([vals]);
+  if(typeof logAudit==='function')logAudit(admin.email,'adminSetTeacherAccessControl',{email:email,className:cls,subject:subject,blocked:blocked});
+  return {success:true,blocked:blocked};
+}
+function gtmcAssertTeacherAccessOverride_(user, className, subject) {
+  var email=String(user.email||'').trim().toLowerCase(), cls=String(className||'').trim().toLowerCase(), sub=String(subject||'').trim().toLowerCase();
+  var denied=gtmcTeacherAccessRows_().some(function(r){return r.email===email&&r.className.toLowerCase()===cls&&r.subject.toLowerCase()===sub&&r.blocked;});
+  if(denied)throw new Error('Access blocked by the administrator for '+subject+' in '+className+'. Contact the administrator if you need access.');
 }
 
 /* ============ TEACHERS ============ */
