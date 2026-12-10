@@ -301,6 +301,17 @@
   .score-input:focus{outline:2px solid #0756a8;outline-offset:1px;background:#eff6ff}
   .score-input.score-invalid{border-color:#b91c1c!important;background:#fef2f2!important;color:#991b1b}
   .score-input.score-saved{border-color:#15803d!important;background:#f0fdf4!important}
+  .gtmc-score-sync{margin:14px 0;padding:14px;border:1px solid #dce6f1;border-radius:10px;background:#f8fbff}
+  .gtmc-score-sync-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+  .gtmc-score-sync-stat{padding:9px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;min-width:0}
+  .gtmc-score-sync-stat span{display:block;font-size:11px;color:#64748b}
+  .gtmc-score-sync-stat strong{display:block;font-size:20px;line-height:1.35;font-variant-numeric:tabular-nums}
+  .gtmc-score-progress{height:9px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:5px 0 10px}
+  .gtmc-score-progress>i{display:block;height:100%;width:0;background:#16a34a;transition:width .2s}
+  .gtmc-score-sync-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .gtmc-score-status{font-size:12px;color:#475569;margin-top:8px}
+  @media(max-width:640px){.gtmc-score-sync-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
   .table-search{max-width:320px;min-width:180px}
   .portal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   .portal-toolbar .hint{font-size:12px;color:var(--muted)}
@@ -3687,52 +3698,228 @@ async function addStudentsWithDetection(className, lines) {
   else if (typeof ctLoadStudents === 'function') ctLoadStudents();
 }
 
-async function ctLoadScores() {
-  const subject = q('ctSubject').value, term = q('ctTerm').value;
-  const box = q('ctScoreCard'); box.innerHTML = '<div class="empty">Loading…</div>';
+
+/* ===== GTMC OFFLINE SCORE SAVE + AUTOMATIC DATABASE SYNC ===== */
+const GTMC_SCORE_DB_NAME = 'gtmc-score-cache-v1';
+const GTMC_SCORE_STORE = 'pendingScores';
+const GTMC_SCORE_FALLBACK_KEY = 'gtmc_pending_scores_v1';
+const GTMC_SCORE_SYNC_TIMERS = {};
+let GTMC_SCORE_SYNC_RUNNING = false;
+let GTMC_SCORE_LAST_LOCAL_WRITE = Promise.resolve();
+
+function gtmcScoreUserKey_() {
+  return String((S && S.user && (S.user.email || S.user.id)) || '').trim().toLowerCase();
+}
+function gtmcScoreRecordId_(r) {
+  return [r.userEmail,r.className,r.subject,r.term,r.studentId,r.field].map(v=>encodeURIComponent(String(v||''))).join('|');
+}
+function gtmcScoreOpenDb_() {
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB)return reject(new Error('IndexedDB unavailable'));
+    const req=indexedDB.open(GTMC_SCORE_DB_NAME,1);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(GTMC_SCORE_STORE))db.createObjectStore(GTMC_SCORE_STORE,{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error('Unable to open local score storage'));
+  });
+}
+async function gtmcScoreQueueAll_() {
   try {
-    const [students, scores] = await Promise.all([
-      api('getStudents', { className: getClassTeacherClass() }),
-      api('getScores', { className: getClassTeacherClass(), subject, term })
-    ]);
-    if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
-    const map = {}; scores.forEach(s => map[s.student_id] = s);
-    box.innerHTML = `<h2>${esc(subject)} · ${esc(term)}</h2>
-      <div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
-        <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th><th>Total</th></tr></thead>
-        <tbody>${students.map(st => {
-          const sc = map[st.student_id] || {};
-          const total = (Number(sc.T1)||0)+(Number(sc.T2)||0)+(Number(sc.T3)||0)+(Number(sc.Exam)||0);
-          return `<tr data-student="${esc(st.student_id)}">
-            <td><strong>${esc(st.name)}</strong></td>
-            ${['T1','T2','T3','Exam'].map(f => `<td><input class="score-input" type="number" min="0" max="${f==='Exam'?70:10}" data-f="${f}" value="${sc[f] ?? ''}"></td>`).join('')}
-            <td style="font-weight:700;color:var(--blue)" class="total">${total || ''}</td>
-          </tr>`;
-        }).join('')}</tbody></table></div>
-      <div class="row" style="margin-top:12px;align-items:flex-end"><div><label>Assessment to submit and lock</label><select id="ctSubmitAssessment"><option value="T1">T1 · CA 1</option><option value="T2">T2 · CA 2</option><option value="T3">T3 · CA 3</option><option value="Exam">Exam</option></select></div><button class="ok" onclick="ctSubmit(${jsArg_(subject)},${jsArg_(term)},q('ctSubmitAssessment').value)">Submit &amp; Lock Selected Assessment</button></div><p class="sub">Each assessment is locked independently. Other assessment columns remain editable until submitted.</p>`;
-    box.querySelectorAll('input.score-input').forEach(inp => {
-      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === 'ArrowDown') { ev.preventDefault(); const all=[...box.querySelectorAll('input.score-input')]; const i=all.indexOf(inp); if(all[i+1]) all[i+1].focus(); } else if(ev.key === 'ArrowUp') { ev.preventDefault(); const all=[...box.querySelectorAll('input.score-input')]; const i=all.indexOf(inp); if(all[i-1]) all[i-1].focus(); } });
-      inp.addEventListener('change', () => ctSaveCell(inp, subject, term));
+    const db=await gtmcScoreOpenDb_();
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction(GTMC_SCORE_STORE,'readonly'),req=tx.objectStore(GTMC_SCORE_STORE).getAll();
+      req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+      tx.oncomplete=()=>db.close();
     });
-  } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  } catch(e) {
+    try{return JSON.parse(localStorage.getItem(GTMC_SCORE_FALLBACK_KEY)||'[]');}catch(_){return [];}
+  }
 }
-async function ctSaveCell(inp, subject, term) {
-  const tr = inp.closest('tr');
-  const max = inp.dataset.f === 'Exam' ? 70 : 10, value = Number(inp.value);
-  if (inp.value !== '' && (!Number.isFinite(value) || value < 0 || value > max)) { inp.classList.add('score-invalid'); toast(`Enter a score between 0 and ${max}.`, 'err'); inp.focus(); return; }
-  inp.classList.remove('score-invalid');
+async function gtmcScoreQueuePut_(record) {
   try {
-    await api('saveScore', { className: getClassTeacherClass(), subject, term, field: inp.dataset.f, studentId: tr.dataset.student, value: inp.value });
-    inp.classList.add('score-saved'); setTimeout(() => { inp.classList.remove('score-saved'); }, 1000);
-    const total = Array.from(tr.querySelectorAll('input')).reduce((a,i)=>a+(Number(i.value)||0),0);
-    tr.querySelector('.total').textContent = total || '';
-  } catch (e) { toast(e.message, 'err'); inp.style.background = '#fef2f2'; }
+    const db=await gtmcScoreOpenDb_();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(GTMC_SCORE_STORE,'readwrite');
+      tx.objectStore(GTMC_SCORE_STORE).put(record);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });db.close();
+  } catch(e) {
+    const all=await gtmcScoreQueueAll_(),idx=all.findIndex(x=>x.id===record.id);
+    if(idx>=0)all[idx]=record;else all.push(record);
+    localStorage.setItem(GTMC_SCORE_FALLBACK_KEY,JSON.stringify(all));
+  }
 }
-async function ctSubmit(subject, term, assessment) {
-  if (!assessment) return toast('Choose an assessment to submit.','err');
-  if (!confirm(`Submit & lock ${assessment} for ${subject} / ${term}? Only this assessment will be locked.`)) return;
-  try { await api('submitScores', { className: getClassTeacherClass(), subject, term, assessment, academicYear: q('ctYear')?.value || q('ctPerfYear')?.value || '2026/2027' }); toast(`${assessment} locked`, 'ok'); }
-  catch (e) { toast(e.message, 'err'); }
+async function gtmcScoreQueueDelete_(id) {
+  try {
+    const db=await gtmcScoreOpenDb_();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(GTMC_SCORE_STORE,'readwrite');
+      tx.objectStore(GTMC_SCORE_STORE).delete(id);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });db.close();
+  } catch(e) {
+    const all=await gtmcScoreQueueAll_();
+    localStorage.setItem(GTMC_SCORE_FALLBACK_KEY,JSON.stringify(all.filter(x=>x.id!==id)));
+  }
+}
+function gtmcScoreContext_(kind) {
+  const className=kind==='ct'?getClassTeacherClass():q('stClass')?.value||'';
+  const subject=q(kind==='ct'?'ctSubject':'stSubject')?.value||'';
+  const term=q(kind==='ct'?'ctTerm':'stTerm')?.value||'';
+  return {userEmail:gtmcScoreUserKey_(),className,subject,term,academicYear:q(kind==='ct'?'ctYear':'stYear')?.value||q('ctPerfYear')?.value||'2026/2027'};
+}
+function gtmcScoreSameContext_(r,c) {
+  return r.userEmail===c.userEmail&&r.className===c.className&&r.subject===c.subject&&r.term===c.term;
+}
+async function gtmcScorePending_(context) {
+  const all=await gtmcScoreQueueAll_();
+  return all.filter(r=>!context||gtmcScoreSameContext_(r,context));
+}
+async function gtmcScoreRenderStatus_(kind) {
+  const box=q(kind==='ct'?'ctScoreCard':'stScoreCard');if(!box)return;
+  const context=gtmcScoreContext_(kind),field=q(kind==='ct'?'ctSubmitAssessment':'stSubmitAssessment')?.value||'T1';
+  const rows=Array.from(box.querySelectorAll('tbody tr[data-student]'));
+  if(!rows.length)return;
+  const pending=await gtmcScorePending_(context);
+  const pendingSet=new Set(pending.filter(r=>r.field===field).map(r=>String(r.studentId)));
+  let entered=0,notEntered=0,notSynced=0;
+  rows.forEach(tr=>{
+    const inp=tr.querySelector('input[data-f="'+field+'"]');
+    if(inp&&inp.value.trim()!==''){entered++;if(pendingSet.has(String(tr.dataset.student)))notSynced++;}
+    else notEntered++;
+  });
+  const synced=Math.max(0,entered-notSynced),total=rows.length,pct=total?Math.round(entered/total*100):0,syncPct=total?Math.round(synced/total*100):0;
+  const set=(id,v)=>{const el=box.querySelector('#'+id);if(el)el.textContent=String(v);};
+  set(kind+'Entered',entered+'/'+total);set(kind+'Missing',notEntered);set(kind+'Synced',synced);set(kind+'Pending',notSynced);
+  const a=box.querySelector('#'+kind+'InputBar'),b=box.querySelector('#'+kind+'SyncBar');
+  if(a)a.style.width=pct+'%';if(b)b.style.width=syncPct+'%';
+  const status=box.querySelector('#'+kind+'SyncMessage');
+  if(status)status.textContent=notSynced?(navigator.onLine?'Some scores are waiting to synchronise.':'Offline: pending scores are saved on this device.'):'All entered scores are synchronised with the database.';
+}
+async function gtmcScoreSyncContext_(context) {
+  await GTMC_SCORE_LAST_LOCAL_WRITE.catch(()=>{});
+  if(GTMC_SCORE_SYNC_RUNNING)return false;
+  if(!navigator.onLine||!S||!S.token)return false;
+  GTMC_SCORE_SYNC_RUNNING=true;
+  let ok=true;
+  try {
+    const all=await gtmcScoreQueueAll_();
+    const pending=all.filter(r=>r.userEmail===context.userEmail&&gtmcScoreSameContext_(r,context)).sort((a,b)=>a.updatedAt-b.updatedAt);
+    for(const r of pending){
+      try{
+        await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
+        const latest=await gtmcScoreQueueAll_(),still=latest.find(x=>x.id===r.id);
+        if(still&&still.updatedAt===r.updatedAt)await gtmcScoreQueueDelete_(r.id);
+      }catch(e){ok=false;break;}
+    }
+  } finally {GTMC_SCORE_SYNC_RUNNING=false;}
+  const kind=q('ctScoreCard')?.querySelector('.gtmc-score-sync')?'ct':(q('stScoreCard')?.querySelector('.gtmc-score-sync')?'st':'');
+  if(kind)await gtmcScoreRenderStatus_(kind);
+  return ok;
+}
+async function gtmcScoreSyncAllForUser_() {
+  if(!navigator.onLine||!S||!S.token)return;
+  const email=gtmcScoreUserKey_(),all=await gtmcScoreQueueAll_();
+  const contexts=[];
+  all.filter(r=>r.userEmail===email).forEach(r=>{
+    if(!contexts.some(c=>gtmcScoreSameContext_(r,c)))contexts.push(r);
+  });
+  for(const c of contexts)await gtmcScoreSyncContext_(c);
+}
+async function gtmcScoreQueueInput_(inp,kind) {
+  const max=inp.dataset.f==='Exam'?70:10,value=inp.value.trim();
+  if(value!==''&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>max)){
+    inp.classList.add('score-invalid');toast('Enter a score between 0 and '+max+'.','err');return;
+  }
+  inp.classList.remove('score-invalid');
+  const tr=inp.closest('tr'),context=gtmcScoreContext_(kind);
+  const record={...context,studentId:String(tr.dataset.student),field:inp.dataset.f,value:value,updatedAt:Date.now()};
+  record.id=gtmcScoreRecordId_(record);
+  try {
+    GTMC_SCORE_LAST_LOCAL_WRITE=GTMC_SCORE_LAST_LOCAL_WRITE.catch(()=>{}).then(()=>gtmcScoreQueuePut_(record));
+    await GTMC_SCORE_LAST_LOCAL_WRITE;
+    inp.dataset.localSaved='1';inp.classList.add('score-saved');
+    const total=Array.from(tr.querySelectorAll('input.score-input')).reduce((sum,x)=>sum+(Number(x.value)||0),0);
+    const totalCell=tr.querySelector('.total');if(totalCell)totalCell.textContent=total||'';
+    await gtmcScoreRenderStatus_(kind);
+    clearTimeout(GTMC_SCORE_SYNC_TIMERS[record.id]);
+    GTMC_SCORE_SYNC_TIMERS[record.id]=setTimeout(()=>{gtmcScoreSyncContext_(context);},450);
+  } catch(e) {toast('Could not save this score on the device: '+e.message,'err');}
+}
+async function gtmcScoreRestorePending_(students,scores,context) {
+  const map={};(scores||[]).forEach(s=>map[s.student_id]=Object.assign({},s));
+  const all=await gtmcScoreQueueAll_();
+  all.filter(r=>r.userEmail===context.userEmail&&gtmcScoreSameContext_(r,context)).forEach(r=>{
+    if(!map[r.studentId])map[r.studentId]={student_id:r.studentId};
+    map[r.studentId][r.field]=r.value;
+  });
+  return map;
+}
+async function gtmcScoreSaveButton_(kind) {
+  const context=gtmcScoreContext_(kind);
+  if(!context.subject||!context.className||!context.term)return toast('Select a class, subject and term first.','err');
+  const btn=q(kind==='ct'?'ctSaveDatabase':'stSaveDatabase');
+  if(btn){btn.disabled=true;btn.textContent='Synchronising…';}
+  try{
+    const ok=await gtmcScoreSyncContext_(context);
+    const pending=await gtmcScorePending_(context);
+    if(pending.length)toast(navigator.onLine?'Some scores could not be synchronised. They remain saved on this device.':'Offline: scores remain saved on this device.','err');
+    else toast('All pending scores saved to database.','ok');
+    await gtmcScoreRenderStatus_(kind);
+  }finally{if(btn){btn.disabled=false;btn.textContent='Save Scores to Database';}}
+}
+function gtmcScoreSyncPanelHtml_(kind) {
+  return '<section class="gtmc-score-sync"><strong>Score input &amp; synchronisation</strong>'+
+    '<div class="gtmc-score-sync-grid">'+
+    '<div class="gtmc-score-sync-stat"><span>Scores entered</span><strong id="'+kind+'Entered">0/0</strong></div>'+
+    '<div class="gtmc-score-sync-stat"><span>Not entered</span><strong id="'+kind+'Missing">0</strong></div>'+
+    '<div class="gtmc-score-sync-stat"><span>Synchronised</span><strong id="'+kind+'Synced">0</strong></div>'+
+    '<div class="gtmc-score-sync-stat"><span>Not synchronised</span><strong id="'+kind+'Pending">0</strong></div></div>'+
+    '<div><small>Score input progress</small><div class="gtmc-score-progress"><i id="'+kind+'InputBar"></i></div></div>'+
+    '<div><small>Database synchronisation progress</small><div class="gtmc-score-progress"><i id="'+kind+'SyncBar"></i></div></div>'+
+    '<div class="gtmc-score-status" id="'+kind+'SyncMessage" aria-live="polite">Checking score status…</div>'+
+    '<div class="gtmc-score-sync-actions"><button type="button" id="'+kind+'SaveDatabase" onclick="gtmcScoreSaveButton_(\''+kind+'\')">Save Scores to Database</button>'+
+    '<button type="button" class="ok" onclick="'+(kind==='ct'?'ctSubmit(q(\'ctSubject\').value,q(\'ctTerm\').value,q(\'ctSubmitAssessment\').value)':'stSubmit(q(\'stClass\').value,q(\'stSubject\').value,q(\'stTerm\').value,q(\'stSubmitAssessment\').value)')+'">Lock</button></div></section>';
+}
+window.addEventListener('online',()=>{setTimeout(()=>gtmcScoreSyncAllForUser_(),300);});
+
+async function ctLoadScores() {
+  const subject=q('ctSubject').value,term=q('ctTerm').value,className=getClassTeacherClass();
+  const box=q('ctScoreCard');box.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const [students,scores]=await Promise.all([api('getStudents',{className}),api('getScores',{className,subject,term})]);
+    if(!students.length){box.innerHTML='<div class="empty">No students.</div>';return;}
+    const context={...gtmcScoreContext_('ct'),className,subject,term};
+    const map=await gtmcScoreRestorePending_(students,scores,context);
+    box.innerHTML=`<h2>${esc(subject)} · ${esc(term)}</h2>
+      ${gtmcScoreSyncPanelHtml_('ct')}
+      <div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
+      <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th><th>Total</th></tr></thead>
+      <tbody>${students.map(st=>{const sc=map[st.student_id]||{};const total=(Number(sc.T1)||0)+(Number(sc.T2)||0)+(Number(sc.T3)||0)+(Number(sc.Exam)||0);
+        return `<tr data-student="${esc(st.student_id)}"><td><strong>${esc(st.name)}</strong></td>${['T1','T2','T3','Exam'].map(f=>`<td><input class="score-input" type="number" min="0" max="${f==='Exam'?70:10}" data-f="${f}" value="${sc[f]??''}"></td>`).join('')}<td class="total" style="font-weight:700;color:var(--blue)">${total||''}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      <div class="row" style="margin-top:12px;align-items:flex-end"><div><label>Assessment to lock</label><select id="ctSubmitAssessment" onchange="gtmcScoreRenderStatus_('ct')"><option value="T1">T1 · CA 1</option><option value="T2">T2 · CA 2</option><option value="T3">T3 · CA 3</option><option value="Exam">Exam</option></select></div></div>
+      <p class="sub">Each assessment is locked independently. All students must have a score for the selected assessment before it can be locked.</p>`;
+    box.querySelectorAll('input.score-input').forEach(inp=>{
+      inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key==='ArrowDown'){ev.preventDefault();const all=[...box.querySelectorAll('input.score-input')],idx=all.indexOf(inp);if(all[idx+1])all[idx+1].focus();}else if(ev.key==='ArrowUp'){ev.preventDefault();const all=[...box.querySelectorAll('input.score-input')],idx=all.indexOf(inp);if(all[idx-1])all[idx-1].focus();}});
+      inp.addEventListener('input',()=>gtmcScoreQueueInput_(inp,'ct'));
+      inp.addEventListener('change',()=>gtmcScoreQueueInput_(inp,'ct'));
+    });
+    await gtmcScoreRenderStatus_('ct');
+    await gtmcScoreSyncContext_(context);
+  }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
+}
+async function ctSaveCell(inp,subject,term){return gtmcScoreQueueInput_(inp,'ct');}
+async function ctSubmit(subject,term,assessment){
+  if(!assessment)return toast('Choose an assessment to lock.','err');
+  const context=gtmcScoreContext_('ct');
+  await gtmcScoreSyncContext_(context);
+  const box=q('ctScoreCard'),missing=Array.from(box.querySelectorAll('tbody tr[data-student]')).filter(tr=>{const x=tr.querySelector('input[data-f="'+assessment+'"]');return !x||x.value.trim()==='';});
+  if(missing.length)return toast('Cannot lock: '+missing.length+' student(s) have no '+assessment+' score. Check the highlighted score column.','err');
+  const pending=await gtmcScorePending_(context);
+  if(pending.length)return toast('Cannot lock while scores are not synchronised. Reconnect and save them first.','err');
+  if(!confirm('Save and lock '+assessment+' for '+subject+' / '+term+'?'))return;
+  try{await api('submitScores',{className:getClassTeacherClass(),subject,term,assessment,academicYear:context.academicYear});toast(assessment+' locked','ok');}
+  catch(e){toast(e.message,'err');}
 }
 
 /* ============================================================
@@ -3798,53 +3985,46 @@ async function stFillSubjects() {
     : '<option value="">No assigned subjects</option>';
 }
 async function stLoadScores() {
-  const className = q('stClass').value, subject = q('stSubject').value, term = q('stTerm').value;
-  if (!subject) return toast('No subject', 'err');
-  const box = q('stScoreCard'); box.innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    const [students, scores] = await Promise.all([
-      api('getStudents', { className }),
-      api('getScores', { className, subject, term })
-    ]);
-    if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
-    const map = {}; scores.forEach(s => map[s.student_id] = s);
-    box.innerHTML = `<h2>${esc(subject)} · ${esc(className)} · ${esc(term)}</h2>
+  const className=q('stClass').value,subject=q('stSubject').value,term=q('stTerm').value;
+  if(!subject)return toast('No subject','err');
+  const box=q('stScoreCard');box.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const [students,scores]=await Promise.all([api('getStudents',{className}),api('getScores',{className,subject,term})]);
+    if(!students.length){box.innerHTML='<div class="empty">No students.</div>';return;}
+    const context={...gtmcScoreContext_('st'),className,subject,term};
+    const map=await gtmcScoreRestorePending_(students,scores,context);
+    box.innerHTML=`<h2>${esc(subject)} · ${esc(className)} · ${esc(term)}</h2>
+      ${gtmcScoreSyncPanelHtml_('st')}
       <div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
-        <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th><th>Total</th></tr></thead>
-        <tbody>${students.map(st => {
-          const sc = map[st.student_id] || {};
-          const total = (Number(sc.T1)||0)+(Number(sc.T2)||0)+(Number(sc.T3)||0)+(Number(sc.Exam)||0);
-          return `<tr data-student="${esc(st.student_id)}">
-            <td><strong>${esc(st.name)}</strong></td>
-            ${['T1','T2','T3','Exam'].map(f => `<td><input class="score-input" type="number" min="0" max="${f==='Exam'?70:10}" data-f="${f}" value="${sc[f] ?? ''}"></td>`).join('')}
-            <td style="font-weight:700;color:var(--blue)" class="total">${total || ''}</td>
-          </tr>`;
-        }).join('')}</tbody></table></div>
-      <div class="row" style="margin-top:12px;align-items:flex-end"><div><label>Assessment to submit and lock</label><select id="stSubmitAssessment"><option value="T1">T1 · CA 1</option><option value="T2">T2 · CA 2</option><option value="T3">T3 · CA 3</option><option value="Exam">Exam</option></select></div><button class="ok" onclick="stSubmit(${jsArg_(className)},${jsArg_(subject)},${jsArg_(term)},q('stSubmitAssessment').value)">Submit &amp; Lock Selected Assessment</button></div><p class="sub">Each assessment is locked independently.</p>`;
-    box.querySelectorAll('input.score-input').forEach(inp => {
-      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === 'ArrowDown') { ev.preventDefault(); const all=[...box.querySelectorAll('input.score-input')]; const i=all.indexOf(inp); if(all[i+1]) all[i+1].focus(); } else if(ev.key === 'ArrowUp') { ev.preventDefault(); const all=[...box.querySelectorAll('input.score-input')]; const i=all.indexOf(inp); if(all[i-1]) all[i-1].focus(); } });
-      inp.addEventListener('change', () => stSaveCell(inp, className, subject, term));
+      <thead><tr><th>Student</th><th>CA 1</th><th>CA 2</th><th>CA 3</th><th>Exam</th><th>Total</th></tr></thead>
+      <tbody>${students.map(st=>{const sc=map[st.student_id]||{};const total=(Number(sc.T1)||0)+(Number(sc.T2)||0)+(Number(sc.T3)||0)+(Number(sc.Exam)||0);
+        return `<tr data-student="${esc(st.student_id)}"><td><strong>${esc(st.name)}</strong></td>${['T1','T2','T3','Exam'].map(f=>`<td><input class="score-input" type="number" min="0" max="${f==='Exam'?70:10}" data-f="${f}" value="${sc[f]??''}"></td>`).join('')}<td class="total" style="font-weight:700;color:var(--blue)">${total||''}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      <div class="row" style="margin-top:12px;align-items:flex-end"><div><label>Assessment to lock</label><select id="stSubmitAssessment" onchange="gtmcScoreRenderStatus_('st')"><option value="T1">T1 · CA 1</option><option value="T2">T2 · CA 2</option><option value="T3">T3 · CA 3</option><option value="Exam">Exam</option></select></div></div>
+      <p class="sub">Each assessment is locked independently. All students must have a score for the selected assessment before it can be locked.</p>`;
+    box.querySelectorAll('input.score-input').forEach(inp=>{
+      inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key==='ArrowDown'){ev.preventDefault();const all=[...box.querySelectorAll('input.score-input')],idx=all.indexOf(inp);if(all[idx+1])all[idx+1].focus();}else if(ev.key==='ArrowUp'){ev.preventDefault();const all=[...box.querySelectorAll('input.score-input')],idx=all.indexOf(inp);if(all[idx-1])all[idx-1].focus();}});
+      inp.addEventListener('input',()=>gtmcScoreQueueInput_(inp,'st'));
+      inp.addEventListener('change',()=>gtmcScoreQueueInput_(inp,'st'));
     });
-  } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    await gtmcScoreRenderStatus_('st');
+    await gtmcScoreSyncContext_(context);
+  }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
 }
-async function stSaveCell(inp, className, subject, term) {
-  const tr = inp.closest('tr');
-  const max = inp.dataset.f === 'Exam' ? 70 : 10, value = Number(inp.value);
-  if (inp.value !== '' && (!Number.isFinite(value) || value < 0 || value > max)) { inp.classList.add('score-invalid'); toast(`Enter a score between 0 and ${max}.`, 'err'); inp.focus(); return; }
-  inp.classList.remove('score-invalid');
-  try {
-    await api('saveScore', { className, subject, term, field: inp.dataset.f, studentId: tr.dataset.student, value: inp.value });
-    inp.classList.add('score-saved'); setTimeout(() => { inp.classList.remove('score-saved'); }, 1000);
-    const total = Array.from(tr.querySelectorAll('input')).reduce((a,i)=>a+(Number(i.value)||0),0);
-    tr.querySelector('.total').textContent = total || '';
-  } catch (e) { toast(e.message, 'err'); inp.style.background = '#fef2f2'; }
+async function stSaveCell(inp,className,subject,term){return gtmcScoreQueueInput_(inp,'st');}
+async function stSubmit(className,subject,term,assessment){
+  if(!assessment)return toast('Choose an assessment to lock.','err');
+  const context=gtmcScoreContext_('st');
+  await gtmcScoreSyncContext_(context);
+  const box=q('stScoreCard'),missing=Array.from(box.querySelectorAll('tbody tr[data-student]')).filter(tr=>{const x=tr.querySelector('input[data-f="'+assessment+'"]');return !x||x.value.trim()==='';});
+  if(missing.length)return toast('Cannot lock: '+missing.length+' student(s) have no '+assessment+' score.','err');
+  const pending=await gtmcScorePending_(context);
+  if(pending.length)return toast('Cannot lock while scores are not synchronised. Reconnect and save them first.','err');
+  if(!confirm('Save and lock '+assessment+' for '+subject+' / '+className+' / '+term+'?'))return;
+  try{await api('submitScores',{className,subject,term,assessment,academicYear:context.academicYear});toast(assessment+' locked','ok');}
+  catch(e){toast(e.message,'err');}
 }
-async function stSubmit(className, subject, term, assessment) {
-  if (!assessment) return toast('Choose an assessment to submit.','err');
-  if (!confirm(`Submit & lock ${assessment} for ${subject} / ${className} / ${term}? Only this assessment will be locked.`)) return;
-  try { await api('submitScores', { className, subject, term, assessment, academicYear: q('stYear')?.value || '2026/2027' }); toast(`${assessment} locked`, 'ok'); }
-  catch (e) { toast(e.message, 'err'); }
-}
+
 async function stLoadHistory() {
   const box = q('stHistory'); if (!box) return;
   try {

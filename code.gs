@@ -1482,6 +1482,38 @@ function saveScore(p, token) {
   }
 }
 
+
+/**
+ * Prevent an assessment from being locked while any enrolled student has no
+ * score for that assessment. A numeric zero is a valid, entered score.
+ * This check runs server-side while submitScores holds the script lock.
+ */
+function validateAssessmentScoresComplete_(className, subject, term, assessment) {
+  const sheet = getSheet(className);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 4) throw new Error('There are no students to submit for this class.');
+  const studentRows = sheet.getRange(4, 1, lastRow - 3, 2).getValues();
+  const scoreColumn = 3 + columnOffset(className, subject, term, assessment);
+  const scoreValues = sheet.getRange(4, scoreColumn, lastRow - 3, 1).getValues();
+  const missing = [];
+  for (let i = 0; i < studentRows.length; i++) {
+    const studentId = String(studentRows[i][0] || '').trim();
+    const studentName = String(studentRows[i][1] || '').trim();
+    if (!studentId || !studentName) continue;
+    const score = scoreValues[i][0];
+    if (score === '' || score === null || score === undefined) {
+      missing.push(String(studentRows[i][1] || studentId));
+    }
+  }
+  if (missing.length) {
+    const preview = missing.slice(0, 8).join(', ');
+    const more = missing.length > 8 ? ' and ' + (missing.length - 8) + ' more' : '';
+    throw new Error('Cannot lock ' + assessment + '. ' + missing.length +
+      ' student(s) have no score: ' + preview + more +
+      '. Enter a score for every student (0 is allowed) before locking.');
+  }
+}
+
 /* ============ SUBMISSION / LOCK ============ */
 function assertEditable(className, subject, term, user) {
   // Compatibility wrapper for any older internal callers.
@@ -1525,6 +1557,7 @@ function submitScores(p, token) {
     try {
       const state = assessmentLockState_(className, subject, term, assessment, user, p.academicYear);
       if (!state.editable) throw new Error(state.message || 'This assessment cannot be submitted in its current state.');
+      validateAssessmentScoresComplete_(className, subject, term, assessment);
       // Submission and score writes share the same lock to prevent a save racing a submit.
       const sh = getSheet('Submissions');
       const data = sh.getDataRange().getValues(), hm = submissionHeadersMap_(sh), map = hm.map;
