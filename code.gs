@@ -1498,7 +1498,8 @@ function validateAssessmentScoresComplete_(className, subject, term, assessment)
   const missing = [];
   for (let i = 0; i < studentRows.length; i++) {
     const studentId = String(studentRows[i][0] || '').trim();
-    if (!studentId) continue;
+    const studentName = String(studentRows[i][1] || '').trim();
+    if (!studentId || !studentName) continue;
     const score = scoreValues[i][0];
     if (score === '' || score === null || score === undefined) {
       missing.push(String(studentRows[i][1] || studentId));
