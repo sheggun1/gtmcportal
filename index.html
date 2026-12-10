@@ -3782,12 +3782,21 @@ async function gtmcScoreRenderStatus_(kind) {
   const pending=await gtmcScorePending_(context);
   const set=(id,v)=>{const el=box.querySelector('#'+id);if(el)el.textContent=String(v);};
   const total=rows.length;
+  let databaseRows=[];
+  try{databaseRows=JSON.parse(box.dataset.databaseScores||'[]');}catch(_){}
+  const databaseMap={};databaseRows.forEach(r=>{databaseMap[String(r.student_id)]=r;});
   ['T1','T2','T3'].forEach((assessment,i)=>{
-    let count=0;
-    rows.forEach(tr=>{const inp=tr.querySelector('input[data-f="'+assessment+'"]');if(inp&&inp.value.trim()!=='')count++;});
+    let count=0,databaseCount=0;
+    rows.forEach(tr=>{
+      const inp=tr.querySelector('input[data-f="'+assessment+'"]');
+      if(inp&&inp.value.trim()!=='')count++;
+      const saved=databaseMap[String(tr.dataset.student)]||{};
+      if(saved[assessment]!==undefined&&saved[assessment]!==null&&String(saved[assessment]).trim()!=='')databaseCount++;
+    });
     const remaining=Math.max(0,total-count);
     set(kind+'CA'+(i+1)+'Entered',count);
     set(kind+'CA'+(i+1)+'Remaining',remaining);
+    set(kind+'CA'+(i+1)+'Database',databaseCount);
     const bar=box.querySelector('#'+kind+'CA'+(i+1)+'Bar');
     if(bar)bar.style.width=(total?Math.round(count/total*100):0)+'%';
   });
@@ -3885,7 +3894,7 @@ function gtmcScoreSyncPanelHtml_(kind) {
     '<div class="gtmc-score-sync-stat"><span>Assessment currently being entered</span><strong id="'+kind+'CurrentAssessment">CA 1 (T1)</strong></div>'+
     '<div class="gtmc-score-sync-stat"><span>Students entered for this assessment</span><strong id="'+kind+'EnteredCount">0 of 0 students</strong></div></div>'+
     '<div class="gtmc-score-sync-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">'+
-    ['CA1','CA2','CA3'].map((label,i)=>'<div class="gtmc-score-sync-stat"><span>'+label+'</span><strong><b id="'+kind+label+'Entered">0</b> entered</strong><span><b id="'+kind+label+'Remaining">0</b> students remaining</span><div class="gtmc-score-progress"><i id="'+kind+label+'Bar"></i></div></div>').join('')+
+    ['CA1','CA2','CA3'].map((label,i)=>'<div class="gtmc-score-sync-stat"><span>'+label+'</span><strong><b id="'+kind+label+'Entered">0</b> entered</strong><span><b id="'+kind+label+'Remaining">0</b> students remaining</span><span><b id="'+kind+label+'Database">0</b> in database</span><div class="gtmc-score-progress"><i id="'+kind+label+'Bar"></i></div></div>').join('')+
     '</div>'+
     '<div class="gtmc-score-sync-grid">'+
     '<div class="gtmc-score-sync-stat"><span>Scores entered</span><strong id="'+kind+'Entered">0/0</strong></div>'+
@@ -3907,6 +3916,7 @@ async function ctLoadScores() {
     const [students,scores]=await Promise.all([api('getStudents',{className}),api('getScores',{className,subject,term})]);
     if(!students.length){box.innerHTML='<div class="empty">No students.</div>';return;}
     const context={...gtmcScoreContext_('ct'),className,subject,term};
+    box.dataset.databaseScores=JSON.stringify(scores||[]);
     const map=await gtmcScoreRestorePending_(students,scores,context);
     box.innerHTML=`<h2>${esc(subject)} · ${esc(term)}</h2>
       ${gtmcScoreSyncPanelHtml_('ct')}
@@ -4010,6 +4020,7 @@ async function stLoadScores() {
     const [students,scores]=await Promise.all([api('getStudents',{className}),api('getScores',{className,subject,term})]);
     if(!students.length){box.innerHTML='<div class="empty">No students.</div>';return;}
     const context={...gtmcScoreContext_('st'),className,subject,term};
+    box.dataset.databaseScores=JSON.stringify(scores||[]);
     const map=await gtmcScoreRestorePending_(students,scores,context);
     box.innerHTML=`<h2>${esc(subject)} · ${esc(className)} · ${esc(term)}</h2>
       ${gtmcScoreSyncPanelHtml_('st')}
