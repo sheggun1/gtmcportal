@@ -214,6 +214,7 @@ function route(action, p) {
     case 'getStudentScores':    return getStudentScores(p, p.token);
     case 'submitScores':        return submitScores(p, p.token);
     case 'adminLockScores':     return adminLockScores(p, p.token);
+    case 'adminResetExistingAssessmentLocks': return adminResetExistingAssessmentLocks(p, p.token);
     case 'unlockScores':        return unlockScores(p, p.token);
     case 'bulkUnlockSubmittedAssessments': return bulkUnlockSubmittedAssessments(p, p.token);
     case 'getSubmissions':      return getSubmissions(p, p.token);
@@ -1281,7 +1282,7 @@ function submissionMatches_(row, map, criteria) {
     String(submissionValue_(row, map, 'subject')).trim().toLowerCase() === String(criteria.subject).trim().toLowerCase() &&
     String(submissionValue_(row, map, 'term')).trim().toLowerCase() === String(criteria.term).trim().toLowerCase() &&
     (criteria.assessment === undefined || normalizeAssessment_(submissionValue_(row, map, 'assessment') || '') === normalizeAssessment_(criteria.assessment || '')) &&
-    (!criteria.academicYear || !submissionValue_(row, map, 'academic_year') || String(submissionValue_(row, map, 'academic_year')).trim() === String(criteria.academicYear).trim());
+    (!criteria.academicYear || String(submissionValue_(row, map, 'academic_year') || '').trim() === String(criteria.academicYear).trim());
 }
 function assessmentLockState_(className, subject, term, assessment, user, academicYear) {
   if (hasRole_(user, 'admin')) return { editable: true, state: 'admin' };
@@ -1289,7 +1290,7 @@ function assessmentLockState_(className, subject, term, assessment, user, academ
   const d = sh.getDataRange().getValues();
   if (!d.length) return { editable: true, state: 'open' };
   const hm = submissionHeadersMap_(sh), map = hm.map;
-  let specific = null, teacherSpecific = null;
+  let specific = null, teacherSpecific = null, sharedCorrection = null;
   for (let i = 1; i < d.length; i++) {
     if (!submissionMatches_(d[i], map, { className: className, subject: subject, term: term, academicYear: academicYear })) continue;
     const a = normalizeAssessment_(submissionValue_(d[i], map, 'assessment') || '');
@@ -1301,16 +1302,18 @@ function assessmentLockState_(className, subject, term, assessment, user, academ
         teacherEmail: String(submissionValue_(d[i], map, 'teacher_email') || '')
       };
       if (candidate.teacherEmail.toLowerCase() === String(user.email || '').toLowerCase()) teacherSpecific = candidate;
+      if (!candidate.teacherEmail && candidate.status === 'correction_open') sharedCorrection = candidate;
       specific = candidate;
     }
     // Legacy term-wide rows are ignored by the assessment lock model.
   }
   // Prefer a teacher-specific record, retaining compatibility with older shared records.
-  if (teacherSpecific) specific = teacherSpecific;
+  if (sharedCorrection) specific = sharedCorrection;
+  else if (teacherSpecific) specific = teacherSpecific;
   if (specific) {
     if (specific.status === 'locked') return { editable: false, state: 'locked', message: 'This assessment is locked. Ask the administrator to authorise a correction.' };
     if (specific.status === 'correction_open') {
-      if (String(specific.teacherEmail || '').toLowerCase() !== String(user.email || '').toLowerCase()) {
+      if (specific.teacherEmail && String(specific.teacherEmail).toLowerCase() !== String(user.email || '').toLowerCase()) {
         return { editable: false, state: 'correction_restricted', message: 'This correction window is authorised for another teacher. Contact the administrator.' };
       }
       const deadline = specific.deadline ? new Date(specific.deadline).getTime() : NaN;
@@ -1617,6 +1620,32 @@ function submitScores(p, token) {
   */
 }
 
+function adminResetExistingAssessmentLocks(p, token) {
+  const admin = requireRole(token, ['admin']);
+  const props = PropertiesService.getScriptProperties();
+  const marker = 'GTMC_EXISTING_ASSESSMENT_LOCK_RESET_V1';
+  if (props.getProperty(marker)) return { success: true, alreadyRun: true, changed: 0, message: 'The one-time assessment lock reset has already been completed.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let changed = 0;
+  try {
+    if (props.getProperty(marker)) return { success: true, alreadyRun: true, changed: 0, message: 'The one-time assessment lock reset has already been completed.' };
+    const sh = getSheet('Submissions');
+    const data = sh.getDataRange().getValues();
+    const map = submissionHeadersMap_(sh).map;
+    for (let i = 1; i < data.length; i++) {
+      const assessment = normalizeAssessment_(submissionValue_(data[i], map, 'assessment') || '');
+      const status = String(submissionValue_(data[i], map, 'status') || '').trim().toLowerCase();
+      if (!assessment || ['locked','correction_open','unlocked'].indexOf(status) === -1) continue;
+      submissionSet_(sh, i + 1, map, { status: 'open', correction_deadline: '', unlocked_at: '', unlocked_by: '', unlock_reason: '' });
+      changed++;
+    }
+    props.setProperty(marker, new Date().toISOString());
+  } finally { lock.releaseLock(); }
+  logAudit(admin.email, 'adminResetExistingAssessmentLocks', { changedRecords: changed, policy: 'existing assessment records opened once; scores preserved' });
+  return { success: true, alreadyRun: false, changed: changed, message: 'Existing assessment locks have been reset. Scores and submission history were preserved.' };
+}
+
 function adminLockScores(p, token) {
   const admin = requireRole(token, ['admin']);
   const className = String(p.className || '').trim();
@@ -1674,7 +1703,7 @@ function unlockScores(p, token) {
   const admin = requireRole(token, ['admin']);
   const teacherEmail = String(p.teacherEmail || '').trim(), className = String(p.className || '').trim(),
         subject = String(p.subject || '').trim(), term = String(p.term || '').trim();
-  if (!teacherEmail || !className || !subject || !term) throw new Error('teacherEmail, className, subject and term are required.');
+  if (!className || !subject || !term) throw new Error('className, subject and term are required.');
   if (CLASSES.indexOf(className) === -1 || TERMS.indexOf(term) === -1 || subjectsForClass(className).indexOf(subject) === -1) throw new Error('Invalid class, subject or term.');
   const assessment = normalizeAssessment_(p.assessment || '');
   const now = new Date();

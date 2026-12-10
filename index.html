@@ -1311,7 +1311,7 @@ async function renderAdmin() {
           <div><label>Assessment</label><select id="adminLockAssessment"><option value="T1">CA 1 / Test 1</option><option value="T2">CA 2 / Test 2</option><option value="T3">CA 3 / Test 3</option><option value="Exam">Examination</option></select></div>
           <div><label>Academic year</label><input id="adminLockYear" placeholder="e.g. 2026/2027"></div>
         </div>
-        <div class="row" style="margin-top:12px"><button class="danger" onclick="gtmcAdminLockScores()">Lock Assessment</button><button class="sec sm" onclick="gtmcLoadBulkUnlockClasses()">Refresh classes</button></div>
+        <div class="row" style="margin-top:12px"><button class="danger" onclick="gtmcAdminLockScores()">Lock Assessment</button><button class="sec sm" onclick="gtmcLoadBulkUnlockClasses()">Refresh classes</button><button class="sec sm" onclick="gtmcResetExistingAssessmentLocks()">One-time unlock of existing assessments</button></div>
         <div id="adminLockStatus" class="portal-note" style="margin-top:10px">Teachers can save and synchronise scores. Only the administrator can lock an assessment.</div>
       </div>
       <div class="card">
@@ -1931,6 +1931,25 @@ async function gtmcAdminLockLoadSubjects() {
     toast(e.message,'err');
   }
 }
+async function gtmcResetExistingAssessmentLocks() {
+  const message = 'This one-time operation will open all existing assessment lock records across the school. It will NOT delete or change student scores or submission history. New locks will still require administrator action. Continue?';
+  if (!confirm(message)) return;
+  const status = q('adminLockStatus');
+  if (status) status.textContent = 'Checking and resetting existing assessment locks…';
+  try {
+    const result = await api('adminResetExistingAssessmentLocks', {});
+    const msg = result.alreadyRun
+      ? 'The one-time reset has already been completed. No records were changed.'
+      : result.changed + ' existing assessment lock record(s) opened. Scores and submission history were preserved.';
+    if (status) status.textContent = msg;
+    toast(msg, 'ok');
+    await loadSubmissions();
+  } catch (e) {
+    if (status) status.textContent = 'Reset failed: ' + e.message;
+    toast(e.message, 'err');
+  }
+}
+
 async function gtmcAdminLockScores() {
   const className=q('adminLockClass')?.value||'';
   const subject=q('adminLockSubject')?.value||'';
