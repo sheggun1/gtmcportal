@@ -3902,6 +3902,7 @@ async function ctLoadScores() {
       inp.addEventListener('change',()=>gtmcScoreQueueInput_(inp,'ct'));
     });
     await gtmcScoreRenderStatus_('ct');
+    await gtmcScoreSyncContext_(context);
   }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
 }
 async function ctSaveCell(inp,subject,term){return gtmcScoreQueueInput_(inp,'ct');}
@@ -4004,6 +4005,7 @@ async function stLoadScores() {
       inp.addEventListener('change',()=>gtmcScoreQueueInput_(inp,'st'));
     });
     await gtmcScoreRenderStatus_('st');
+    await gtmcScoreSyncContext_(context);
   }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
 }
 async function stSaveCell(inp,className,subject,term){return gtmcScoreQueueInput_(inp,'st');}
