@@ -628,7 +628,10 @@ async function attendanceApi(action, payload = {}) {
 }
 
 function saveSession(t,u){ S.token=t; S.user=u;
-  localStorage.setItem('gs_token',t); localStorage.setItem('gs_user',JSON.stringify(u)); }
+  localStorage.setItem('gs_token',t); localStorage.setItem('gs_user',JSON.stringify(u));
+  // Start flushing any scores left on this browser immediately after login.
+  setTimeout(()=>{if(typeof gtmcScoreSyncAllForUser_==='function')gtmcScoreSyncAllForUser_().catch(e=>console.warn('GTMC score sync after login failed:',e));},1200);
+}
 let LOGOUT_IN_PROGRESS = false;
 async function logout(){
   if (LOGOUT_IN_PROGRESS) {
@@ -3784,7 +3787,10 @@ function gtmcScoreContext_(kind) {
   return {userEmail:gtmcScoreUserKey_(),className,subject,term,academicYear:q(kind==='ct'?'ctYear':'stYear')?.value||q('ctPerfYear')?.value||'2026/2027'};
 }
 function gtmcScoreSameContext_(r,c) {
-  return r.userEmail===c.userEmail&&r.className===c.className&&r.subject===c.subject&&r.term===c.term;
+  return String(r.userEmail||'').trim().toLowerCase()===String(c.userEmail||'').trim().toLowerCase()&&
+    String(r.className||'').trim()===String(c.className||'').trim()&&
+    String(r.subject||'').trim()===String(c.subject||'').trim()&&
+    String(r.term||'').trim()===String(c.term||'').trim();
 }
 async function gtmcScorePending_(context) {
   const all=await gtmcScoreQueueAll_();
@@ -3839,27 +3845,32 @@ async function gtmcScoreSyncContext_(context) {
   if(GTMC_SCORE_SYNC_RUNNING)return false;
   if(!navigator.onLine||!S||!S.token)return false;
   GTMC_SCORE_SYNC_RUNNING=true;
-  let ok=true;
+  let ok=true,lastError='';
   try {
     const all=await gtmcScoreQueueAll_();
-    const pending=all.filter(r=>r.userEmail===context.userEmail&&gtmcScoreSameContext_(r,context)).sort((a,b)=>a.updatedAt-b.updatedAt);
+    const pending=all.filter(r=>String(r.userEmail||'').trim().toLowerCase()===String(context.userEmail||'').trim().toLowerCase()&&gtmcScoreSameContext_(r,context)).sort((a,b)=>a.updatedAt-b.updatedAt);
     for(const r of pending){
       try{
-        await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
+        const result=await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
         const latest=await gtmcScoreQueueAll_(),still=latest.find(x=>x.id===r.id);
         if(still&&still.updatedAt===r.updatedAt)await gtmcScoreQueueDelete_(r.id);
-      }catch(e){ok=false;break;}
+      }catch(e){ok=false;lastError=e&&e.message?e.message:String(e);break;}
     }
   } finally {GTMC_SCORE_SYNC_RUNNING=false;}
   const kind=q('ctScoreCard')?.querySelector('.gtmc-score-sync')?'ct':(q('stScoreCard')?.querySelector('.gtmc-score-sync')?'st':'');
-  if(kind)await gtmcScoreRenderStatus_(kind);
+  if(kind){
+    await gtmcScoreRenderStatus_(kind);
+    const status=q(kind==='ct'?'ctScoreCard':'stScoreCard')?.querySelector('#'+kind+'SyncMessage');
+    if(status&&lastError)status.textContent='Synchronisation failed: '+lastError+'. Your browser copy is retained; the portal will retry automatically.';
+  }
+  if(lastError)console.warn('GTMC score synchronisation failed:',lastError,context);
   return ok;
 }
 async function gtmcScoreSyncAllForUser_() {
   if(!navigator.onLine||!S||!S.token)return;
   const email=gtmcScoreUserKey_(),all=await gtmcScoreQueueAll_();
   const contexts=[];
-  all.filter(r=>r.userEmail===email).forEach(r=>{
+  all.filter(r=>String(r.userEmail||'').trim().toLowerCase()===String(email||'').trim().toLowerCase()).forEach(r=>{
     if(!contexts.some(c=>gtmcScoreSameContext_(r,c)))contexts.push(r);
   });
   for(const c of contexts)await gtmcScoreSyncContext_(c);
