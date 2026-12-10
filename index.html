@@ -3789,6 +3789,8 @@ async function gtmcScoreRenderStatus_(kind) {
   });
   const synced=Math.max(0,entered-notSynced),total=rows.length,pct=total?Math.round(entered/total*100):0,syncPct=total?Math.round(synced/total*100):0;
   const set=(id,v)=>{const el=box.querySelector('#'+id);if(el)el.textContent=String(v);};
+  set(kind+'CurrentAssessment',({'T1':'CA 1 (T1)','T2':'CA 2 (T2)','T3':'CA 3 (T3)','Exam':'Exam'}[field]||field));
+  set(kind+'EnteredCount',entered+' of '+total+' students');
   set(kind+'Entered',entered+'/'+total);set(kind+'Missing',notEntered);set(kind+'Synced',synced);set(kind+'Pending',notSynced);
   const a=box.querySelector('#'+kind+'InputBar'),b=box.querySelector('#'+kind+'SyncBar');
   if(a)a.style.width=pct+'%';if(b)b.style.width=syncPct+'%';
@@ -3869,6 +3871,9 @@ async function gtmcScoreSaveButton_(kind) {
 }
 function gtmcScoreSyncPanelHtml_(kind) {
   return '<section class="gtmc-score-sync"><strong>Score input &amp; synchronisation</strong>'+
+    '<div class="gtmc-score-sync-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px">'+
+    '<div class="gtmc-score-sync-stat"><span>Assessment currently being entered</span><strong id="'+kind+'CurrentAssessment">CA 1 (T1)</strong></div>'+
+    '<div class="gtmc-score-sync-stat"><span>Students entered for this assessment</span><strong id="'+kind+'EnteredCount">0 of 0 students</strong></div></div>'+
     '<div class="gtmc-score-sync-grid">'+
     '<div class="gtmc-score-sync-stat"><span>Scores entered</span><strong id="'+kind+'Entered">0/0</strong></div>'+
     '<div class="gtmc-score-sync-stat"><span>Not entered</span><strong id="'+kind+'Missing">0</strong></div>'+
