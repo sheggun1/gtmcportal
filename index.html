@@ -3785,19 +3785,19 @@ async function gtmcScoreRenderStatus_(kind) {
   let databaseRows=[];
   try{databaseRows=JSON.parse(box.dataset.databaseScores||'[]');}catch(_){}
   const databaseMap={};databaseRows.forEach(r=>{databaseMap[String(r.student_id)]=r;});
-  ['T1','T2','T3'].forEach((assessment,i)=>{
+  [{field:'T1',label:'CA1'},{field:'T2',label:'CA2'},{field:'T3',label:'CA3'},{field:'Exam',label:'Exam'}].forEach(item=>{
     let count=0,databaseCount=0;
     rows.forEach(tr=>{
-      const inp=tr.querySelector('input[data-f="'+assessment+'"]');
+      const inp=tr.querySelector('input[data-f="'+item.field+'"]');
       if(inp&&inp.value.trim()!=='')count++;
       const saved=databaseMap[String(tr.dataset.student)]||{};
-      if(saved[assessment]!==undefined&&saved[assessment]!==null&&String(saved[assessment]).trim()!=='')databaseCount++;
+      if(saved[item.field]!==undefined&&saved[item.field]!==null&&String(saved[item.field]).trim()!=='')databaseCount++;
     });
     const remaining=Math.max(0,total-count);
-    set(kind+'CA'+(i+1)+'Entered',count);
-    set(kind+'CA'+(i+1)+'Remaining',remaining);
-    set(kind+'CA'+(i+1)+'Database',databaseCount);
-    const bar=box.querySelector('#'+kind+'CA'+(i+1)+'Bar');
+    set(kind+item.label+'Entered',count);
+    set(kind+item.label+'Remaining',remaining);
+    set(kind+item.label+'Database',databaseCount);
+    const bar=box.querySelector('#'+kind+item.label+'Bar');
     if(bar)bar.style.width=(total?Math.round(count/total*100):0)+'%';
   });
   const pendingSet=new Set(pending.filter(r=>r.field===field).map(r=>String(r.studentId)));
@@ -3894,7 +3894,7 @@ function gtmcScoreSyncPanelHtml_(kind) {
     '<div class="gtmc-score-sync-stat"><span>Assessment currently being entered</span><strong id="'+kind+'CurrentAssessment">CA 1 (T1)</strong></div>'+
     '<div class="gtmc-score-sync-stat"><span>Students entered for this assessment</span><strong id="'+kind+'EnteredCount">0 of 0 students</strong></div></div>'+
     '<div class="gtmc-score-sync-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">'+
-    ['CA1','CA2','CA3'].map((label,i)=>'<div class="gtmc-score-sync-stat"><span>'+label+'</span><strong><b id="'+kind+label+'Entered">0</b> entered</strong><span><b id="'+kind+label+'Remaining">0</b> students remaining</span><span><b id="'+kind+label+'Database">0</b> in database</span><div class="gtmc-score-progress"><i id="'+kind+label+'Bar"></i></div></div>').join('')+
+    ['CA1','CA2','CA3','Exam'].map((label)=>'<div class="gtmc-score-sync-stat"><span>'+label+'</span><strong><b id="'+kind+label+'Entered">0</b> entered</strong><span><b id="'+kind+label+'Remaining">0</b> students remaining</span><span><b id="'+kind+label+'Database">0</b> in database</span><div class="gtmc-score-progress"><i id="'+kind+label+'Bar"></i></div></div>').join('')+
     '</div>'+
     '<div class="gtmc-score-sync-grid">'+
     '<div class="gtmc-score-sync-stat"><span>Scores entered</span><strong id="'+kind+'Entered">0/0</strong></div>'+
