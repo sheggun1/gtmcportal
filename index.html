@@ -3705,6 +3705,7 @@ const GTMC_SCORE_STORE = 'pendingScores';
 const GTMC_SCORE_FALLBACK_KEY = 'gtmc_pending_scores_v1';
 const GTMC_SCORE_SYNC_TIMERS = {};
 let GTMC_SCORE_SYNC_RUNNING = false;
+let GTMC_SCORE_LAST_LOCAL_WRITE = Promise.resolve();
 
 function gtmcScoreUserKey_() {
   return String((S && S.user && (S.user.email || S.user.id)) || '').trim().toLowerCase();
@@ -3795,6 +3796,7 @@ async function gtmcScoreRenderStatus_(kind) {
   if(status)status.textContent=notSynced?(navigator.onLine?'Some scores are waiting to synchronise.':'Offline: pending scores are saved on this device.'):'All entered scores are synchronised with the database.';
 }
 async function gtmcScoreSyncContext_(context) {
+  await GTMC_SCORE_LAST_LOCAL_WRITE.catch(()=>{});
   if(GTMC_SCORE_SYNC_RUNNING)return false;
   if(!navigator.onLine||!S||!S.token)return false;
   GTMC_SCORE_SYNC_RUNNING=true;
@@ -3833,7 +3835,8 @@ async function gtmcScoreQueueInput_(inp,kind) {
   const record={...context,studentId:String(tr.dataset.student),field:inp.dataset.f,value:value,updatedAt:Date.now()};
   record.id=gtmcScoreRecordId_(record);
   try {
-    await gtmcScoreQueuePut_(record);
+    GTMC_SCORE_LAST_LOCAL_WRITE=GTMC_SCORE_LAST_LOCAL_WRITE.catch(()=>{}).then(()=>gtmcScoreQueuePut_(record));
+    await GTMC_SCORE_LAST_LOCAL_WRITE;
     inp.dataset.localSaved='1';inp.classList.add('score-saved');
     const total=Array.from(tr.querySelectorAll('input.score-input')).reduce((sum,x)=>sum+(Number(x.value)||0),0);
     const totalCell=tr.querySelector('.total');if(totalCell)totalCell.textContent=total||'';
