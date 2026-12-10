@@ -1345,6 +1345,20 @@ async function renderAdmin() {
       <div class="card"><div id="seReportBox"><div class="empty">Report has not been generated.</div></div></div>
     </div>
 
+    <div class="panel" data-panel="submissionAnalysis">
+      <div class="card">
+        <h2>Submission Analysis</h2>
+        <p class="sub">See the names of students whose scores have not been entered for each assessment.</p>
+        <div class="grid cols-3">
+          <div><label>Subject</label><select id="ctAnalysisSubject"></select></div>
+          <div><label>Term</label><select id="ctAnalysisTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
+          <div><label>Assessment</label><select id="ctAnalysisAssessment"><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('ct')">Analyse Submissions</button></div>
+        <div id="ctAnalysisResult" style="margin-top:14px"><div class="empty">Choose the subject, term and assessment, then analyse.</div></div>
+      </div>
+    </div>
+
     <div class="panel" data-panel="teacherRemarks">
       <div class="card">
         <h2>Class Teacher's Remarks</h2>
@@ -3562,6 +3576,7 @@ async function renderClassTeacher() {
     { title: 'My Class', tabs: [
       { id: 'students', label: 'Students' },
       { id: 'scores', label: 'Scores' },
+      { id: 'submissionAnalysis', label: 'Submission Analysis' },
       { id: 'teacherRemarks', label: 'Teacher Remarks' },
       { id: 'domains', label: 'Domains' },
     ]},
@@ -3585,6 +3600,7 @@ async function renderClassTeacher() {
 
   const subjects = await loadSubjects(CLASS_NAME);
   q('ctSubject').innerHTML = subjects.map(s => `<option>${esc(s)}</option>`).join('');
+  q('ctAnalysisSubject').innerHTML = subjects.map(s => `<option>${esc(s)}</option>`).join('');
   await ctLoadStudents();
   if (window.GTMC_INSTALL_ASSIGNMENT_PANELS) window.GTMC_INSTALL_ASSIGNMENT_PANELS();
 }
@@ -3909,6 +3925,51 @@ function gtmcScoreSyncPanelHtml_(kind) {
 }
 window.addEventListener('online',()=>{setTimeout(()=>gtmcScoreSyncAllForUser_(),300);});
 
+async function gtmcFillAnalysisSubjects_(){
+  const cls=q('stAnalysisClass')?.value;
+  const target=q('stAnalysisSubject');
+  if(!cls||!target)return;
+  try{
+    const subs=await loadSubjects(cls);
+    const mine=String(S.user.subjects||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const filtered=mine.length?subs.filter(s=>mine.includes(s)):subs;
+    target.innerHTML=filtered.length?filtered.map(s=>`<option>${esc(s)}</option>`).join(''):'<option value="">No assigned subjects</option>';
+  }catch(e){target.innerHTML='<option value="">Unable to load subjects</option>';}
+}
+async function gtmcLoadSubmissionAnalysis_(kind){
+  const isCT=kind==='ct';
+  const className=isCT?getClassTeacherClass():q('stAnalysisClass')?.value;
+  const subject=q(isCT?'ctAnalysisSubject':'stAnalysisSubject')?.value;
+  const term=q(isCT?'ctAnalysisTerm':'stAnalysisTerm')?.value;
+  const assessment=q(isCT?'ctAnalysisAssessment':'stAnalysisAssessment')?.value;
+  const result=q(isCT?'ctAnalysisResult':'stAnalysisResult');
+  if(!className||!subject||!term||!assessment){toast('Select the class, subject, term and assessment.','err');return;}
+  result.innerHTML='<div class="empty">Analysing student submissions…</div>';
+  try{
+    const [students,scores]=await Promise.all([
+      api('getStudents',{className}),
+      api('getScores',{className,subject,term})
+    ]);
+    const context={...gtmcScoreContext_(kind),className,subject,term};
+    const scoreMap=await gtmcScoreRestorePending_(students,scores,context);
+    const missing=students.filter(st=>{
+      const score=scoreMap[String(st.student_id)]||scoreMap[st.student_id]||{};
+      const value=score[assessment];
+      return value===undefined||value===null||String(value).trim()==='';
+    });
+    const entered=students.length-missing.length;
+    const label=({T1:'CA 1',T2:'CA 2',T3:'CA 3',Exam:'Exam'})[assessment]||assessment;
+    result.innerHTML=`<div class="grid cols-3" style="margin-bottom:12px">
+      <div class="gtmc-score-sync-stat"><span>Total students</span><strong>${students.length}</strong></div>
+      <div class="gtmc-score-sync-stat"><span>Scores entered</span><strong>${entered}</strong></div>
+      <div class="gtmc-score-sync-stat"><span>Students remaining</span><strong>${missing.length}</strong></div>
+    </div>
+    <h3>${esc(label)} · Students without scores</h3>
+    ${missing.length?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Student name</th><th>Admission / Student ID</th></tr></thead><tbody>${missing.map((st,i)=>`<tr><td>${i+1}</td><td><strong>${esc(st.name||'Unnamed student')}</strong></td><td>${esc(st.student_id||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">All students have a score entered for this assessment.</div>'}
+    <p class="sub" style="margin-top:10px">Class: ${esc(className)} · Subject: ${esc(subject)} · Term: ${esc(term)}. Scores saved locally and waiting to sync are included; zero is treated as an entered score.</p>`;
+  }catch(e){result.innerHTML=`<div class="empty">${esc(e.message)}</div>`;}
+}
+
 async function ctLoadScores() {
   const subject=q('ctSubject').value,term=q('ctTerm').value,className=getClassTeacherClass();
   const box=q('ctScoreCard');box.innerHTML='<div class="empty">Loading…</div>';
@@ -3968,6 +4029,21 @@ async function renderSubjectTeacher() {
       </div>
       <div class="card" id="stScoreCard"><div class="empty">Load a class, subject, term.</div></div>
     </div>
+    <div class="panel" data-panel="submissionAnalysis">
+      <div class="card">
+        <h2>Submission Analysis</h2>
+        <p class="sub">See the names of students whose scores have not been entered for each assessment.</p>
+        <div class="grid cols-4">
+          <div><label>Class</label><select id="stAnalysisClass"></select></div>
+          <div><label>Subject</label><select id="stAnalysisSubject"></select></div>
+          <div><label>Term</label><select id="stAnalysisTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
+          <div><label>Assessment</label><select id="stAnalysisAssessment"><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="blue" onclick="gtmcLoadSubmissionAnalysis_('st')">Analyse Submissions</button></div>
+        <div id="stAnalysisResult" style="margin-top:14px"><div class="empty">Choose the class, subject, term and assessment, then analyse.</div></div>
+      </div>
+    </div>
+
     <div class="panel" data-panel="history">
       <div class="card">
         <h2>My Submissions</h2>
@@ -3983,6 +4059,7 @@ async function renderSubjectTeacher() {
   const navItems = [
     { title: 'Academics', tabs: [
       { id: 'entry', label: 'Score Entry' },
+      { id: 'submissionAnalysis', label: 'Submission Analysis' },
       { id: 'history', label: 'My Submissions' },
     ]},
     { title: 'Attendance', tabs: [
@@ -4001,6 +4078,8 @@ async function renderSubjectTeacher() {
   assignNavOnload('messageAdmin', 'loadMyMessages');
   const classes = await loadClasses();
   q('stClass').innerHTML = classes.map(c => `<option>${esc(c)}</option>`).join('');
+  q('stAnalysisClass').innerHTML = classes.map(c => `<option>${esc(c)}</option>`).join('');
+  q('stAnalysisClass').addEventListener('change',()=>gtmcFillAnalysisSubjects_());
   await stFillSubjects();
 }
 async function stFillSubjects() {
@@ -4011,6 +4090,7 @@ async function stFillSubjects() {
   q('stSubject').innerHTML = filtered.length
     ? filtered.map(s => `<option>${esc(s)}</option>`).join('')
     : '<option value="">No assigned subjects</option>';
+  await gtmcFillAnalysisSubjects_();
 }
 async function stLoadScores() {
   const className=q('stClass').value,subject=q('stSubject').value,term=q('stTerm').value;
