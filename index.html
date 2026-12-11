@@ -2083,12 +2083,32 @@ async function reloadDomainEditor() {
   if (!term || !year) { box.innerHTML = '<div class="empty">Fill class, term and year.</div>'; return; }
   box.innerHTML = '<div class="empty">Loading…</div>';
   try {
-    const [students, existing] = await Promise.all([
+    const [students, existing, dayRecords] = await Promise.all([
       api('getStudents', { className }),
-      api('getDomainAssessments', { kind: DMN_KIND, className, term, academicYear: year })
+      api('getDomainAssessments', { kind: DMN_KIND, className, term, academicYear: year }),
+      api('getDomains', { className, term })
     ]);
     if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
     const byStudent = {}; (existing || []).forEach(r => { byStudent[r.student_id] = r; });
+    const daysByStudent = {}; (dayRecords || []).forEach(r => { daysByStudent[r.student_id] = r; });
+    const attendanceRows = students.map(st => {
+      const day = daysByStudent[st.student_id] || {};
+      const opened = day.days_opened == null ? '' : day.days_opened;
+      const present = day.days_present == null ? '' : day.days_present;
+      return `<tr>
+        <td><strong>${esc(st.name)}</strong><br><small style="color:var(--muted);font-size:11px">${esc(st.student_id)}</small></td>
+        <td><input class="domain-days-input" type="number" min="0" max="500" step="1" inputmode="numeric" aria-label="Days opened for ${esc(st.name)}" data-student="${esc(st.student_id)}" data-field="days_opened" value="${esc(opened)}" style="width:100%;min-width:75px"></td>
+        <td><input class="domain-days-input" type="number" min="0" max="500" step="1" inputmode="numeric" aria-label="Days present for ${esc(st.name)}" data-student="${esc(st.student_id)}" data-field="days_present" value="${esc(present)}" style="width:100%;min-width:75px"></td>
+      </tr>`;
+    }).join('');
+    const attendanceEditor = `<section style="margin-bottom:22px">
+      <h3 style="margin:0 0 6px">Attendance Summary</h3>
+      <p class="portal-note" style="margin:0 0 10px">Enter the number of school days opened and days present for each student. Changes save when you leave an input.</p>
+      <div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table">
+        <thead><tr><th style="min-width:170px">Student</th><th style="text-align:center;min-width:110px">Days Opened</th><th style="text-align:center;min-width:110px">Days Present</th></tr></thead>
+        <tbody>${attendanceRows}</tbody>
+      </table></div>
+    </section>`;
     const items = DMN_KIND === 'affective' ? AFFECTIVE_ITEMS : PSYCHOMOTOR_ITEMS;
     const head = `<th style="min-width:170px">Student</th>` +
       items.map(([k, l]) => `<th style="text-align:center;min-width:110px">${esc(l)}</th>`).join('');
@@ -2103,12 +2123,27 @@ async function reloadDomainEditor() {
       }).join('');
       return `<tr><td><strong>${esc(st.name)}</strong><br><small style="color:var(--muted);font-size:11px">${esc(st.student_id)}</small></td>${cells}</tr>`;
     }).join('');
-    box.innerHTML = `<div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    box.innerHTML = attendanceEditor + `<div class="gtmc-sticky-input-wrap"><table class="gtmc-sticky-input-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
       <p class="portal-note" style="margin-top:14px">Each change saves immediately.</p>`;
+    box.querySelectorAll('input.domain-days-input').forEach(input => {
+      input.addEventListener('change', () => saveDomainDay(input, className, term));
+    });
     box.querySelectorAll('select.dmn-select').forEach(sel => {
       sel.addEventListener('change', () => saveDomainRating(sel, className, term, year));
     });
   } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function saveDomainDay(input, className, term) {
+  const studentId = input.dataset.student, field = input.dataset.field, value = input.value.trim();
+  if (value !== '' && (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 500)) {
+    toast('Enter a whole number between 0 and 500.', 'err'); input.focus(); return;
+  }
+  input.style.background = '#fffbea';
+  try {
+    await api('saveDomainScore', { className, term, studentId, field, value });
+    input.style.background = '#f0fdf4';
+    setTimeout(() => { input.style.background = ''; }, 800);
+  } catch (e) { input.style.background = '#fef2f2'; toast(e.message, 'err'); }
 }
 async function saveDomainRating(sel, className, term, year) {
   const studentId = sel.dataset.student, item = sel.dataset.item, value = sel.value;
