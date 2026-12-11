@@ -4690,7 +4690,7 @@ function renderParentReport(r) {
       <td style="border:1px solid #999;padding:2px 4px;text-align:center;font-weight:700">${esc(g.grade)}</td>
       <td style="border:1px solid #999;padding:2px 4px;text-align:left;font-size:9px">${esc(g.remark || '')}</td></tr>`).join('');
 
-  const daysOpen    = cal.days_school_opened || d.days_opened || '—';
+  const daysOpen    = (d.days_opened !== null && d.days_opened !== undefined && String(d.days_opened).trim() !== '') ? d.days_opened : (cal.days_school_opened || '—');
   const daysPresent = r.daysPresent ?? d.days_present ?? '—';
   const daysAbsent  = (Number(daysOpen) && Number(daysPresent)) ? (Number(daysOpen) - Number(daysPresent)) : '—';
   const tRemark = r.teacherRemark || '';
