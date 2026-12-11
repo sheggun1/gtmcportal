@@ -3910,14 +3910,16 @@ function parentGetResult(p, token) {
     });
   const teacherRemark = teacherRow ? String(teacherRow.remark || '') : '';
 
-  const calendarRow = sheetToObjects(getSheet('SchoolCalendar'))
-    .find(function (r) {
+  const calendarRows = sheetToObjects(getSheet('SchoolCalendar'))
+    .filter(function (r) {
       return String(r.academic_year) === academicYear && String(r.term) === term;
     });
+  calendarRows.sort(function (a, b) { return calendarUpdatedTime_(b) - calendarUpdatedTime_(a); });
+  const calendarRow = calendarRows.length ? calendarRows[0] : null;
   const calendar = calendarRow ? {
-    next_term_begins: String(calendarRow.next_term_begins || ''),
-    school_vacates: String(calendarRow.school_vacates || ''),
-    days_school_opened: String(calendarRow.days_school_opened || '')
+    next_term_begins: calendarDateText_(calendarRow.next_term_begins),
+    school_vacates: calendarDateText_(calendarRow.school_vacates),
+    days_school_opened: String(calendarRow.days_school_opened == null ? '' : calendarRow.days_school_opened)
   } : null;
 
   const debtRows = sheetToObjects(getSheet('Debtors')).filter(function (r) {
@@ -4419,12 +4421,31 @@ function saveDomainAssessment(p, token) {
 /* ============================================================
    v7: SCHOOL CALENDAR + TEACHER REMARKS
    ============================================================ */
+function calendarDateText_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, 'Africa/Lagos', 'dd/MM/yyyy');
+  }
+  return String(value == null ? '' : value).trim();
+}
+
+function calendarUpdatedTime_(row) {
+  const value = row && row.updated_at;
+  const time = value instanceof Date ? value.getTime() : new Date(value || 0).getTime();
+  return isFinite(time) ? time : 0;
+}
+
 function adminGetSchoolCalendar(p, token) {
   requireRole(token, ['admin', 'class_teacher', 'subject_teacher']);
   let rows = sheetToObjects(getSheet('SchoolCalendar'));
   if (p.academicYear) rows = rows.filter(function (r) { return String(r.academic_year) === String(p.academicYear); });
   if (p.term)         rows = rows.filter(function (r) { return String(r.term) === String(p.term); });
-  return rows;
+  rows.sort(function (a, b) { return calendarUpdatedTime_(b) - calendarUpdatedTime_(a); });
+  return rows.map(function (r) {
+    return Object.assign({}, r, {
+      next_term_begins: calendarDateText_(r.next_term_begins),
+      school_vacates: calendarDateText_(r.school_vacates)
+    });
+  });
 }
 
 function adminSaveSchoolCalendar(p, token) {
