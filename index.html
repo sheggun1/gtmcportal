@@ -2142,7 +2142,6 @@ async function reloadDomainEditor() {
       sel.addEventListener('change', () => saveDomainRating(sel, className, term, year));
     });
   } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
-  } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 async function saveSharedDaysOpened(button, students, className, term) {
   const input = document.getElementById('dmnSharedDaysOpened');
