@@ -597,7 +597,7 @@ async function loadAdminPasswordRequests(){
   var box=q('passwordRequestsBox');if(!box)return;box.innerHTML='<div class="empty">Loading requests…</div>';
   try{var rows=await api('adminGetPasswordRequests',{status:q('pwRequestStatus')?q('pwRequestStatus').value:''}),cfg=await api('getPasswordSupportWhatsApp',{});
     if(q('pwSupportWhatsApp'))q('pwSupportWhatsApp').value=cfg.phone||'';if(!rows.length){box.innerHTML='<div class="empty">No password-change requests found.</div>';return;}
-    box.innerHTML='<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="pwSelectAll" onchange="toggleAllPasswordRequests_(this.checked)"></th><th>Date</th><th>Name</th><th>Email</th><th>Role/Class</th><th>Requested Password (plain text)</th><th>Status</th><th>Decision</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><input type="checkbox" class="pwRequestSelect" value="'+esc(r.requestId)+'"'+(r.status!=='Pending'?' disabled':'')+'></td><td>'+esc(r.requestedAt?new Date(r.requestedAt).toLocaleString():'')+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.roleOrClass)+'</td><td><code>'+esc(r.requestedPassword)+'</code></td><td>'+esc(r.status)+'</td><td>'+esc(r.decidedBy||'')+(r.decidedAt?' · '+esc(new Date(r.decidedAt).toLocaleString()):'')+'</td></tr>';}).join('')+'</tbody></table></div>';
+    box.innerHTML='<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="pwSelectAll" onchange="toggleAllPasswordRequests_(this.checked)"></th><th>Date</th><th>Name</th><th>Email</th><th>Role/Class</th><th>Requested Password (plain text)</th><th>Status</th><th>Decision</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td><input type="checkbox" class="pwRequestSelect" value="'+esc(r.requestId)+'"'+(r.status!=='Pending'?' disabled':'')+'></td><td>'+esc(r.requestedAt?formatDateTime_(r.requestedAt):'')+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.roleOrClass)+'</td><td><code>'+esc(r.requestedPassword)+'</code></td><td>'+esc(r.status)+'</td><td>'+esc(r.decidedBy||'')+(r.decidedAt?' · '+esc(formatDateTime_(r.decidedAt)):'')+'</td></tr>';}).join('')+'</tbody></table></div>';
   }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
 }
 function toggleAllPasswordRequests_(checked){document.querySelectorAll('.pwRequestSelect:not(:disabled)').forEach(function(c){c.checked=checked;});}
@@ -1114,7 +1114,7 @@ async function loadLeadershipDashboard() {
     renderLeadershipDetails();
     if (q('leadGeneratedAt')) q('leadGeneratedAt').textContent =
       'Term: ' + ({Term1:'First Term',Term2:'Second Term',Term3:'Third Term'}[term] || term) +
-      ' · Assessment: ' + assessmentLabel + ' · Generated: ' + (data.generatedAt ? new Date(data.generatedAt).toLocaleString() : 'just now') +
+      ' · Assessment: ' + assessmentLabel + ' · Generated: ' + (data.generatedAt ? formatDateTime_(data.generatedAt) : 'just now') +
       '. Data is aggregated on the server; individual student records and marks are not exposed to leadership accounts.';
   } catch (e) {
     if (loadId !== LEADERSHIP_LOAD_ID) return;
@@ -1179,7 +1179,7 @@ async function loadLeadershipNotifications() {
   box.innerHTML = '<div class="empty">Loading notifications…</div>';
   try {
     const rows = await api('getMyNotifications', { limit: 100 });
-    box.innerHTML = Array.isArray(rows) && rows.length ? rows.map(n => `<div style="padding:13px 0;border-bottom:1px solid var(--line)"><strong>${esc(n.title || n.subject || 'School notification')}</strong><p style="margin-top:5px;white-space:pre-wrap">${esc(n.message || n.body || n.text || '')}</p><small style="color:var(--muted)">${esc(n.created_at ? new Date(n.created_at).toLocaleString() : '')}</small></div>`).join('') : '<div class="empty">No notifications at the moment.</div>';
+    box.innerHTML = Array.isArray(rows) && rows.length ? rows.map(n => `<div style="padding:13px 0;border-bottom:1px solid var(--line)"><strong>${esc(n.title || n.subject || 'School notification')}</strong><p style="margin-top:5px;white-space:pre-wrap">${esc(n.message || n.body || n.text || '')}</p><small style="color:var(--muted)">${esc(n.created_at ? formatDateTime_(n.created_at) : '')}</small></div>`).join('') : '<div class="empty">No notifications at the moment.</div>';
   } catch (e) {
     box.innerHTML = '<div class="empty">Notifications could not be loaded: ' + esc(e.message) + '</div>';
   }
@@ -1995,7 +1995,7 @@ async function gtmcBulkUnlockSubmitted() {
   const box=q('bulkUnlockStatus');if(box)box.textContent='Processing submitted assessment records…';
   try {
     const result=await api('bulkUnlockSubmittedAssessments',{scope,className,subject,term,assessment,academicYear,correctionMinutes,reason});
-    const message=result.unlocked+' submitted teacher record(s) unlocked. '+result.skipped+' other record(s) skipped. Correction window ends '+new Date(result.correctionDeadline).toLocaleString()+'.';
+    const message=result.unlocked+' submitted teacher record(s) unlocked. '+result.skipped+' other record(s) skipped. Correction window ends '+formatDateTime_(result.correctionDeadline)+'.';
     if(box)box.textContent=message;
     toast(result.unlocked+' submitted assessment(s) unlocked.','ok');
     await loadSubmissions();
@@ -2012,7 +2012,7 @@ async function loadSubmissions() {
     box.innerHTML = `<div class="table-wrap"><table>
       <thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Term</th><th>Assessment</th><th>Status</th><th>When</th><th></th></tr></thead>
       <tbody>${rows.map(r => {
-        const when = r.timestamp ? new Date(r.timestamp).toLocaleString() : '—';
+        const when = r.timestamp ? formatDateTime_(r.timestamp) : '—';
         const locked = r.status === 'locked';
         const isDomains = r.subject === '__DOMAINS__';
         return `<tr>
@@ -2570,17 +2570,28 @@ async function loadAnnouncementsAdmin() {
     box.innerHTML = rows.map(r => `
       <div class="ann-card">
         <div class="msg">${esc(r.message)}</div>
-        <div class="meta">Target: ${esc(r.targetClasses || 'ALL')} · Audience: ${esc(r.audience)} · ${r.active ? 'Active' : 'Inactive'} · ${r.createdAt ? new Date(r.createdAt).toLocaleString() : ''}
+        <div class="meta">Target: ${esc(r.targetClasses || 'ALL')} · Audience: ${esc(r.audience)} · ${r.active ? 'Active' : 'Inactive'} · ${r.createdAt ? formatDateTime_(r.createdAt) : ''}
         ${r.active ? ` · <button class="danger sm" onclick="deleteAnnouncement(${jsArg_(r.id)})">Deactivate</button>` : ''}</div>
       </div>`).join('');
   } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 let _auditLogsCache = [];
 
+function formatDateTime_(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Lagos',
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).format(d);
+}
+
 function auditDateValue_(value) {
   if (!value) return '';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString();
+  return formatDateTime_(value);
 }
 async function loadAuditLogs() {
   const box = q('auditLogsBox');
@@ -3589,7 +3600,7 @@ async function loadMyMessages() {
       box.innerHTML = rows.slice(0, 10).map(r => `
         <div class="ann-card">
           <div class="msg">${esc(r.message)}</div>
-          <div class="meta">${esc(r.fromEmail)} · ${esc(r.subject || 'No subject')} · ${r.createdAt ? new Date(r.createdAt).toLocaleString() : ''}
+          <div class="meta">${esc(r.fromEmail)} · ${esc(r.subject || 'No subject')} · ${r.createdAt ? formatDateTime_(r.createdAt) : ''}
             · <span class="badge ${r.status === 'Replied' ? 'ok' : 'warn'}">${esc(r.status)}</span></div>
           ${r.reply ? `<div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border-left:3px solid #15803d;border-radius:4px;font-size:12.5px"><strong>Admin reply:</strong> ${esc(r.reply)}</div>` : ''}
         </div>`).join('');
@@ -3615,10 +3626,10 @@ async function loadStaffMessagesAdmin() {
           From: <strong>${esc(r.fromName || r.fromEmail)}</strong> (${esc(r.fromEmail)})
           · Subject: <strong>${esc(r.subject || '—')}</strong>
           ${r.relatedDate ? ` · Related date: ${esc(r.relatedDate)}` : ''}
-          · ${r.createdAt ? new Date(r.createdAt).toLocaleString() : ''}
+          · ${r.createdAt ? formatDateTime_(r.createdAt) : ''}
           · <span class="badge ${r.status === 'Replied' ? 'ok' : 'warn'}">${esc(r.status)}</span>
         </div>
-        ${r.reply ? `<div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border-left:3px solid #15803d;border-radius:4px;font-size:12.5px"><strong>Reply sent ${r.repliedAt ? '('+new Date(r.repliedAt).toLocaleString()+')' : ''}:</strong> ${esc(r.reply)}</div>` : ''}
+        ${r.reply ? `<div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border-left:3px solid #15803d;border-radius:4px;font-size:12.5px"><strong>Reply sent ${r.repliedAt ? '('+formatDateTime_(r.repliedAt)+')' : ''}:</strong> ${esc(r.reply)}</div>` : ''}
         ${r.status !== 'Replied' ? `
           <div style="margin-top:8px">
             <textarea data-reply rows="2" placeholder="Type your reply…" maxlength="2000" style="width:100%"></textarea>
@@ -4582,7 +4593,7 @@ async function parentLoadAnnouncements() {
     if (!list.length) { box.innerHTML = '<div class="empty">No announcements.</div>'; return; }
     box.innerHTML = list.map(a => `<div class="ann-card">
       <div class="msg">${esc(a.message)}</div>
-      <div class="meta">${a.createdAt ? new Date(a.createdAt).toLocaleString() : ''}</div>
+      <div class="meta">${a.createdAt ? formatDateTime_(a.createdAt) : ''}</div>
     </div>`).join('');
   } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
@@ -5098,7 +5109,7 @@ function filterPublicationRecords() {
   const dateText = function (value) {
     if (!value) return '—';
     const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? esc(value) : esc(d.toLocaleString());
+    return esc(formatDateTime_(value));
   };
   box.innerHTML = `<div class="table-wrap"><table>
     <thead><tr><th>Type</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Student / Assessment</th><th>Status</th><th>Last Updated</th><th>Published By</th></tr></thead>
