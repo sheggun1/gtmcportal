@@ -2145,6 +2145,7 @@ async function reloadDomainEditor() {
     box.querySelectorAll('select.dmn-select').forEach(sel => {
       sel.addEventListener('change', () => saveDomainRating(sel, className, term, year));
     });
+  } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 async function saveSharedDaysOpened(button, students, className, term) {
   const input = document.getElementById('dmnSharedDaysOpened');
