@@ -4492,6 +4492,19 @@ async function renderParent() {
       <div class="card"><h2>Test Performance</h2><p class="sub">View published test-level scores for your linked ward across available terms.</p>
         <div class="grid cols-3"><div><label>Ward</label><select id="pTestWard"></select></div><div><label>Academic Year</label><input id="pTestYear" value="2026/2027"></div><div><label>Term</label><select id="pTestTerm"><option value="All">All Terms</option><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div><div><label>Assessment Type</label><select id="pTestAssessment"><option value="All">All Assessments</option><option value="T1">CA 1</option><option value="T2">CA 2</option><option value="T3">CA 3</option><option value="Exam">Exam</option><option value="Total">Total /100</option></select></div><div style="display:flex;align-items:flex-end"><button class="blue" onclick="parentLoadTestPerformance()">Load Test Performance</button></div></div>
       </div><div id="pTestPerformanceBox"><div class="empty">Select a ward and load performance.</div></div>
+    </div>
+
+    <div class="panel" data-panel="fees">
+      <div class="card toolbar">
+        <h2>My Child’s Fees</h2>
+        <p class="sub">View the fee breakdown, payments and outstanding balance for your linked child only.</p>
+        <div class="grid cols-3">
+          <div><label>Academic Year</label><input id="pFeeYear" value="2026/2027"></div>
+          <div><label>Term</label><select id="pFeeTerm"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
+          <div style="display:flex;align-items:flex-end"><button class="blue" onclick="parentLoadFees()">Load Fee Statement</button></div>
+        </div>
+      </div>
+      <div id="pFeeStatementBox"><div class="empty">Choose a ward, academic year and term to view the fee statement.</div></div>
     </div>`;
 
   buildNav([
@@ -4501,10 +4514,14 @@ async function renderParent() {
       { id: 'chat', label: 'Ask Assistant' },
       { id: 'testPerformance', label: 'Test Performance' },
     ]},
+    { title: 'Finance', tabs: [
+      { id: 'fees', label: 'My Child’s Fees' },
+    ]},
   ], 'testPerformance');
 
   assignNavOnload('announcements', 'parentLoadAnnouncements');
   assignNavOnload('testPerformance', 'parentLoadTestPerformance');
+  assignNavOnload('fees', 'parentLoadFees');
 
   try {
     const wards = await api('parentGetWards');
@@ -4517,7 +4534,7 @@ async function renderParent() {
     }
     sel.innerHTML = wards.map((w, i) => `<option value="${i}">${esc(w.studentName)} · ${esc(w.className)}</option>`).join('');
     const ps=q('pTestWard'); if(ps) { ps.innerHTML=sel.innerHTML; ps.value=sel.value; }
-    sel.addEventListener('change',()=>{ if(q('pTestWard')) q('pTestWard').value=sel.value; parentLoad(); parentLoadTestPerformance(); });
+    sel.addEventListener('change',()=>{ if(q('pTestWard')) q('pTestWard').value=sel.value; parentLoad(); parentLoadTestPerformance(); if(q('pFeeStatementBox')) parentLoadFees(); });
     if(ps) ps.addEventListener('change',()=>{ sel.value=ps.value; parentLoadTestPerformance(); });
     const academicAlert = document.createElement('div');
     academicAlert.id = 'pAcademicAlert';
@@ -4527,6 +4544,7 @@ async function renderParent() {
     await parentLoad();
     // Test Performance is the parent landing dashboard; load it automatically after ward data is ready.
     await parentLoadTestPerformance();
+    await parentLoadFees();
   } catch (e) { q('pStatus').textContent = e.message; }
 }
 
@@ -4582,6 +4600,40 @@ async function parentLoad() {
     q('pReportBox').innerHTML = debtor ? `<div role="alert" style="padding:18px;border:1px solid #f2c078;background:#fff8e8;border-radius:12px;color:#7c2d12"><strong>DEBTOR — RESULT WITHHELD</strong><p style="margin-top:8px">${esc(e.message.replace(/^DEBTOR:\s*/i,''))}</p></div>` : '';
     toast(e.message, 'err');
   }
+}
+
+async function parentLoadFees() {
+  const box=q('pFeeStatementBox'); if(!box) return;
+  const idx=q('pWard') ? q('pWard').value : '';
+  if(idx===''){box.innerHTML='<div class="empty">No linked child is selected.</div>';return;}
+  const ward=window.__WARDS && window.__WARDS[Number(idx)];
+  if(!ward){box.innerHTML='<div class="empty">No linked child is selected.</div>';return;}
+  const academicYear=(q('pFeeYear')?.value||'').trim();
+  const term=q('pFeeTerm')?.value||'';
+  if(!academicYear){box.innerHTML='<div class="empty">Enter the academic year.</div>';return;}
+  box.innerHTML='<div class="empty">Loading your child’s fee statement…</div>';
+  try {
+    const data=await api('parentGetFeeStatement',{studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term});
+    const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
+    const lines=Array.isArray(data.lines)?data.lines:[];
+    const payments=Array.isArray(data.payments)?data.payments:[];
+    const lineRows=lines.length?lines.map(x=>`<tr><td>${esc(x.category||'Fee')}</td><td style="text-align:right">${money(x.amountDue)}</td><td style="text-align:right">${money(x.amountPaid)}</td><td style="text-align:right;font-weight:700">${money(x.balance)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No fees have been assigned for this term.</td></tr>';
+    const paymentRows=payments.length?payments.map(x=>`<tr><td>${esc(x.receipt_no||'—')}</td><td>${esc(x.allocated_category||'Payment')}</td><td>${esc(x.recorded_at?formatDateTime_(x.recorded_at):'—')}</td><td style="text-align:right">${money(x.amount)}</td><td>${esc(x.status||'Posted')}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">No payments recorded for this term.</td></tr>';
+    box.innerHTML=`<div class="card">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+        <div><h2>Fee Statement</h2><p class="sub">${esc(data.student?.name||ward.studentName)} · ${esc(data.student?.className||ward.className)} · ${esc(term)} · ${esc(academicYear)}</p></div>
+        <span class="badge">Private student statement</span>
+      </div>
+      <div class="grid cols-3" style="margin:14px 0">
+        <div class="stat"><div class="sub">Total Due</div><strong>${money(data.totalDue)}</strong></div>
+        <div class="stat"><div class="sub">Total Paid</div><strong>${money(data.totalPaid)}</strong></div>
+        <div class="stat"><div class="sub">Outstanding Balance</div><strong>${money(data.balance)}</strong></div>
+      </div>
+      <h3>Fee Breakdown</h3><div class="table-wrap"><table><thead><tr><th>Fee Category</th><th style="text-align:right">Amount Due</th><th style="text-align:right">Amount Paid</th><th style="text-align:right">Balance</th></tr></thead><tbody>${lineRows}</tbody></table></div>
+      <h3 style="margin-top:20px">Payment History</h3><div class="table-wrap"><table><thead><tr><th>Receipt No.</th><th>Fee Category</th><th>Date</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead><tbody>${paymentRows}</tbody></table></div>
+      <p class="sub" style="margin-top:12px">This statement contains information for your linked child only. Contact the school bursary for payment enquiries or corrections.</p>
+    </div>`;
+  } catch(e) { box.innerHTML=`<div class="portal-note" role="alert">${esc(e.message||'Unable to load the fee statement.')}</div>`; }
 }
 
 async function parentLoadAnnouncements() {
