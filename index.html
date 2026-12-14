@@ -1824,7 +1824,7 @@ async function renderAdmin() {
     const el = q(id); if (el) {
       const old = el.value;
       const armOptions = classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      if (id === 'pubClass') {
+      if (id === 'pubClass' || id === 'remClass') {
         const groups = Array.from(new Set(classes.map(c => String(c).replace(/[A-D]$/, '')).filter(base => classes.filter(c => String(c).replace(/[A-D]$/, '') === base).length > 1)));
         const generalOptions = groups.map(base => `<option value="GENERAL:${esc(base)}">${esc(base)} (All Arms)</option>`).join('');
         el.innerHTML = '<option value="">Choose class</option>' + generalOptions + '<optgroup label="Individual Arms">' + armOptions + '</optgroup>';
@@ -2432,22 +2432,36 @@ async function rejectResultChange(changeId) {
   catch(e){toast(e.message,'err');}
 }
 
+function selectedRemarksArms() {
+  const selected = q('remClass').value;
+  if (selected.indexOf('GENERAL:') === 0) {
+    const base = selected.slice(8);
+    return (window.__gtmcClasses || []).filter(c => String(c).replace(/[A-D]$/, '') === base);
+  }
+  return selected ? [selected] : [];
+}
 async function loadRemarksList() {
-  const className = q('remClass').value, term = q('remTerm').value, year = q('remYear').value.trim();
+  const selected = q('remClass').value, arms = selectedRemarksArms(), term = q('remTerm').value, year = q('remYear').value.trim();
   const box = q('remCard'); if (!box) return;
   box.innerHTML = '<div class="empty">Loading…</div>';
   try {
-    const students = await api('getStudents', { className });
-    if (!students.length) { box.innerHTML = '<div class="empty">No students.</div>'; return; }
-    const info = await Promise.all(students.map(s =>
-      api('adminPreviewPrincipalRemark', { className, studentId: s.student_id, term, academicYear: year })
-        .catch(err => ({ error: err.message }))
-    ));
+    if (!arms.length) throw new Error('Choose a class first.');
+    const groups = await Promise.all(arms.map(async className => {
+      const students = await api('getStudents', { className });
+      const info = await Promise.all(students.map(s =>
+        api('adminPreviewPrincipalRemark', { className, studentId: s.student_id, term, academicYear: year })
+          .catch(err => ({ error: err.message }))
+      ));
+      return students.map((student, i) => ({ student, className, remark: info[i] }));
+    }));
+    const rows = groups.flat();
+    if (!rows.length) { box.innerHTML = '<div class="empty">No students found in the selected class.</div>'; return; }
     box.innerHTML = `<div class="table-wrap"><table>
-      <thead><tr><th>Student</th><th>Overall %</th><th>Source</th><th>Remark</th></tr></thead>
-      <tbody>${info.map((r, i) => `
-        <tr data-student="${esc(students[i].student_id)}">
-          <td><strong>${esc(students[i].name)}</strong></td>
+      <thead><tr><th>Student</th><th>Class/Arm</th><th>Overall %</th><th>Source</th><th>Remark</th></tr></thead>
+      <tbody>${rows.map(({student, className, remark:r}) => `
+        <tr data-student="${esc(student.student_id)}" data-class="${esc(className)}">
+          <td><strong>${esc(student.name)}</strong></td>
+          <td>${esc(className)}</td>
           <td>${r.error ? '—' : (r.overallPercent != null ? r.overallPercent + '%' : '—')}</td>
           <td>${r.error ? `<span class="badge err">${esc(r.error)}</span>` : `<span class="badge ${r.source==='override'?'warn':'info'}">${esc(r.source)}</span>`}</td>
           <td><textarea rows="2" style="width:100%">${esc(r.remark || '')}</textarea></td>
@@ -2457,23 +2471,28 @@ async function loadRemarksList() {
 }
 async function saveAllRemarks() {
   const rows = document.querySelectorAll('#remCard tbody tr');
-  const className = q('remClass').value, term = q('remTerm').value, year = q('remYear').value.trim();
   let ok = 0, fail = 0;
   for (const tr of rows) {
-    const studentId = tr.dataset.student;
+    const studentId = tr.dataset.student, className = tr.dataset.class;
     const remark = tr.querySelector('textarea').value.trim();
-    try { await api('adminSetPrincipalRemark', { className, studentId, term, academicYear: year, remark }); ok++; }
+    try { await api('adminSetPrincipalRemark', { className, studentId, term:q('remTerm').value, academicYear:q('remYear').value.trim(), remark }); ok++; }
     catch (e) { fail++; }
   }
   toast(`Saved ${ok}${fail?' · failed '+fail:''}`, fail?'err':'ok');
   loadRemarksList();
 }
 async function generateRemarksForClass() {
-  const className = q('remClass').value, term = q('remTerm').value, year = q('remYear').value.trim();
-  if (!confirm(`Generate remarks for ${className} / ${term}?`)) return;
+  const selected = q('remClass').value, arms = selectedRemarksArms(), term = q('remTerm').value, year = q('remYear').value.trim();
+  if (!arms.length || !year) { toast('Choose a class and academic year.','err'); return; }
+  const label = selected.indexOf('GENERAL:') === 0 ? selected.slice(8) + ' (all arms)' : selected;
+  if (!confirm(`Generate principal remarks for ${label} / ${term}?`)) return;
   try {
-    const r = await api('adminGeneratePrincipalRemarksForClass', { className, term, academicYear: year });
-    toast(`Created ${r.created} · skipped ${r.skipped} · no-score ${r.noScore}`, 'ok');
+    let created = 0, skipped = 0, noScore = 0;
+    for (const className of arms) {
+      const r = await api('adminGeneratePrincipalRemarksForClass', { className, term, academicYear: year });
+      created += Number(r.created || 0); skipped += Number(r.skipped || 0); noScore += Number(r.noScore || 0);
+    }
+    toast(`Created ${created} · skipped ${skipped} · no-score ${noScore}`, 'ok');
     loadRemarksList();
   } catch (e) { toast(e.message, 'err'); }
 }
