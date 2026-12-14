@@ -4147,7 +4147,11 @@ async function gtmcScoreSyncContextNow_(context) {
     const pending=all.filter(r=>gtmcScoreSameContext_(r,context)).sort((a,b)=>a.updatedAt-b.updatedAt);
     for(const r of pending){
       try{
-        await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
+        const saved=await api('saveScore',{className:r.className,subject:r.subject,term:r.term,field:r.field,studentId:r.studentId,value:r.value,academicYear:r.academicYear||context.academicYear});
+        if(saved&&saved.pendingApproval){
+          const notice=q(kind==='ct'?'ctScoreCard':'stScoreCard')?.querySelector('#'+kind+'SyncMessage');
+          if(notice)notice.textContent='Correction submitted for administrator approval. Parents will continue seeing the previously published result until approval.';
+        }
         const latest=await gtmcScoreQueueAll_(),still=latest.find(x=>x.id===r.id);
         if(still&&still.updatedAt===r.updatedAt)await gtmcScoreQueueDelete_(r.id);
       }catch(e){ok=false;lastError=e&&e.message?e.message:String(e);break;}
