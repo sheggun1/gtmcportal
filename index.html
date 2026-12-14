@@ -4495,11 +4495,25 @@ async function renderParent() {
     </div>
 
     <div class="panel" data-panel="fees">
-      <div id="pFeeTopBanner" class="card" style="border:3px solid #0756a8;background:linear-gradient(135deg,#eaf3ff,#ffffff);padding:30px 24px;margin-bottom:16px;text-align:center;min-height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center">
-        <div id="pFeeTopTitle" style="font-size:clamp(22px,4vw,34px);line-height:1.15;font-weight:950;letter-spacing:.035em;text-transform:uppercase;color:#043e7a">SCHOOL FEES FOR SECOND TERM</div>
-        <div id="pFeeTopPeriod" style="font-size:14px;font-weight:800;color:#0756a8;margin-top:8px">Term 2 · 2026/2027</div>
-        <div id="pFeeTopAmount" style="font-size:clamp(34px,6vw,48px);line-height:1.15;font-weight:950;color:#043e7a;margin-top:12px">Loading fee…</div>
-        <div id="pFeeTopStudent" style="font-size:13px;font-weight:700;color:#63778d;margin-top:7px">Your selected child’s total fee for this term</div>
+      <div id="pFeeTopBanner" class="card" style="position:relative;isolation:isolate;overflow:hidden;border:1px solid #173f70;border-radius:22px;background:linear-gradient(120deg,#061b38 0%,#0b3d73 58%,#1265a5 100%);padding:clamp(22px,4vw,38px);margin-bottom:20px;min-height:210px;box-shadow:0 14px 32px rgba(4,30,62,.18);color:#fff">
+        <div aria-hidden="true" style="position:absolute;z-index:-1;width:260px;height:260px;border-radius:50%;right:-65px;top:-115px;background:rgba(255,255,255,.09)"></div>
+        <div aria-hidden="true" style="position:absolute;z-index:-1;width:190px;height:190px;border-radius:50%;right:105px;bottom:-145px;border:1px solid rgba(255,255,255,.16)"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;align-items:center">
+          <div style="min-width:0">
+            <div style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(255,255,255,.10);font-size:11px;font-weight:850;letter-spacing:.14em;color:#d9edff">
+              <span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#65e6bd;display:inline-block"></span>
+              STUDENT FEE SUMMARY
+            </div>
+            <div style="font-size:clamp(23px,3.5vw,34px);line-height:1.15;font-weight:900;letter-spacing:-.025em;color:#fff;margin-top:17px"> <span id="pFeeTopTitle">SCHOOL FEES FOR SECOND TERM</span></div>
+            <div id="pFeeTopPeriod" style="font-size:14px;font-weight:700;color:#c8e3ff;margin-top:10px">Term 2 · 2026/2027</div>
+            <div id="pFeeTopStudent" style="font-size:13px;line-height:1.5;font-weight:600;color:#dcecff;margin-top:15px">Your selected child’s total fee for this term</div>
+          </div>
+          <div style="min-width:0;padding:22px 24px;border:1px solid rgba(255,255,255,.2);border-radius:18px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px)">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.13em;color:#c8e3ff;text-transform:uppercase">Total fee payable</div>
+            <div id="pFeeTopAmount" style="font-size:clamp(32px,5vw,48px);line-height:1.12;font-weight:950;letter-spacing:-.035em;color:#fff;margin-top:12px;overflow-wrap:anywhere">Loading fee…</div>
+            <div style="font-size:12px;color:#dcecff;margin-top:10px">For the selected child and term</div>
+          </div>
+        </div>
       </div>
       <div class="card toolbar">
         <h2>My Child’s Fees</h2>
