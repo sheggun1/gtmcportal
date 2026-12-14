@@ -1419,17 +1419,28 @@ async function renderAdmin() {
 
     <div class="panel" data-panel="publish">
       <div class="card">
-        <h2>Publish Whole Class</h2>
+        <h2>Prepare and Publish Class Results</h2>
+        <p class="sub">Generate and save report cards first. Admin can preview the saved reports before publishing them to parents.</p>
         <div class="grid cols-4">
           <div><label>Class</label><select id="pubClass"></select></div>
           <div><label>Term</label><select id="pubTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
           <div><label>Academic Year</label><input id="pubYear" value="2026/2027"></div>
         </div>
         <div class="row" style="margin-top:14px">
-          <button class="ok" onclick="publishClass(true)">Publish</button>
+          <button class="blue" onclick="generateClassReports()">Generate Report Cards</button>
+          <button class="ok" onclick="publishClass(true)">Publish Results</button>
           <button class="danger" onclick="publishClass(false)">Unpublish</button>
         </div>
-        <div id="pubStatus" class="portal-note">Choose class, term and year.</div>
+        <div id="pubStatus" class="portal-note">Select a class, term and year. Generate reports before publishing.</div>
+      </div>
+      <div class="card">
+        <h2>Preview Generated Report Cards</h2>
+        <p class="sub">Only the Admin can preview unpublished generated reports here. Parents will not see them until publication.</p>
+        <div class="grid cols-3">
+          <div><label>Student</label><select id="generatedPreviewStudent"><option value="">Generate reports and load a class first</option></select></div>
+          <div style="display:flex;align-items:flex-end"><button class="blue" onclick="previewGeneratedResult()">View Report Card</button></div>
+        </div>
+        <div id="adminGeneratedPreviewBox"><div class="empty">Generate report cards, then select a student to preview.</div></div>
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between;align-items:center">
@@ -2273,26 +2284,54 @@ async function prepareResultSnapshots(className, term, year, activate, changeId)
   return api('adminFinalizeResultSnapshotBatch', { batchId: batch.batchId, activate: !!activate, changeId: changeId || '' });
 }
 
+async function generateClassReports() {
+  const className=q('pubClass').value,term=q('pubTerm').value,year=q('pubYear').value.trim();
+  if(!className||!term||!year){toast('Choose a class, term and academic year.','err');return;}
+  if(!confirm('Generate and save report cards for '+className+' / '+term+' / '+year+'? This will NOT publish results to parents.'))return;
+  const btn=Array.from(document.querySelectorAll('[data-panel="publish"] button')).find(x=>x.getAttribute('onclick')==='generateClassReports()');
+  if(btn){btn.disabled=true;btn.textContent='Generating…';}
+  try{
+    q('pubStatus').textContent='Preparing saved report cards…';
+    const result=await prepareResultSnapshots(className,term,year,false,'');
+    q('pubStatus').textContent='Generation complete: '+result.prepared+' report cards saved. Results are still unpublished.';
+    toast('Report cards generated and saved. Parents cannot see them yet.','ok');
+    await loadGeneratedPreviewStudents();
+  }catch(e){q('pubStatus').textContent='Generation failed: '+e.message;toast(e.message,'err');}
+  finally{if(btn){btn.disabled=false;btn.textContent='Generate Report Cards';}}
+}
+async function loadGeneratedPreviewStudents(){
+  const select=q('generatedPreviewStudent');if(!select)return;
+  const cls=q('pubClass').value;
+  select.innerHTML='<option value="">Loading students…</option>';
+  try{
+    const students=await api('getStudents',{className:cls});
+    select.innerHTML='<option value="">Select a student</option>'+students.map(s=>'<option value="'+esc(s.student_id)+'">'+esc(s.name)+' · '+esc(s.student_id)+'</option>').join('');
+  }catch(e){select.innerHTML='<option value="">Could not load students</option>';throw e;}
+}
+async function previewGeneratedResult(){
+  const className=q('pubClass').value,term=q('pubTerm').value,year=q('pubYear').value.trim(),studentId=q('generatedPreviewStudent').value;
+  if(!className||!term||!year||!studentId){toast('Select a class, term, year and student.','err');return;}
+  const box=q('adminGeneratedPreviewBox');box.innerHTML='<div class="empty">Loading saved report card…</div>';
+  try{
+    const report=await api('adminPreviewGeneratedResult',{className,term,academicYear:year,studentId});
+    renderParentReport(report,'adminGeneratedPreviewBox');
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){box.innerHTML='<div class="portal-note">'+esc(e.message)+'</div>';toast(e.message,'err');}
+}
 async function publishClass(publish) {
-  const className = q('pubClass').value, term = q('pubTerm').value, year = q('pubYear').value.trim();
-  if (!className || !term || !year) { toast('Choose a class, term and academic year.', 'err'); return; }
-  if (!confirm(`${publish ? 'Prepare reports and publish' : 'Unpublish'} ${className} / ${term} / ${year}?`)) return;
-  const panel=q('main')?.querySelector('[data-panel="publish"]'),buttons=panel?panel.querySelectorAll('button'):[];
+  const className=q('pubClass').value,term=q('pubTerm').value,year=q('pubYear').value.trim();
+  if(!className||!term||!year){toast('Choose a class, term and academic year.','err');return;}
+  if(!confirm((publish?'Publish':'Unpublish')+' results for '+className+' / '+term+' / '+year+'?'))return;
+  const buttons=Array.from(document.querySelectorAll('[data-panel="publish"] button'));
   buttons.forEach(b=>b.disabled=true);
-  try {
-    if (publish) {
-      q('pubStatus').textContent = 'Preparing saved report cards before publication…';
-      await prepareResultSnapshots(className, term, year, false, '');
-    }
-    const r = publish
-      ? await api('adminPublishClass', { className, term, academicYear: year })
-      : await api('adminUnpublishClass', { className, term, academicYear: year });
-    q('pubStatus').textContent = publish
-      ? `Published: ${r.created} new, ${r.updated} updated, ${r.already} already (of ${r.total}). Saved reports activated: ${r.reportsPrepared ? 'Yes' : 'No'}.`
-      : `Unpublished: ${r.changed}.`;
-    toast(publish ? 'Reports prepared and results published' : 'Results unpublished', 'ok');
-  } catch (e) { q('pubStatus').textContent = 'Error: ' + e.message; toast(e.message, 'err'); }
-  finally { buttons.forEach(b=>b.disabled=false); }
+  try{
+    const r=publish?await api('adminPublishClass',{className,term,academicYear:year}):await api('adminUnpublishClass',{className,term,academicYear:year});
+    q('pubStatus').textContent=publish
+      ? 'Published: '+r.created+' new, '+r.updated+' updated, '+r.already+' already (of '+r.total+'). Saved reports activated: '+(r.reportsPrepared?'Yes':'No')+'.'
+      : 'Unpublished: '+r.changed+'.';
+    toast(publish?'Results published to parents.':'Results unpublished.','ok');
+  }catch(e){q('pubStatus').textContent='Error: '+e.message;toast(e.message,'err');}
+  finally{buttons.forEach(b=>b.disabled=false);}
 }
 
 async function loadPendingResultChanges() {
@@ -4822,7 +4861,7 @@ async function parentLoadAnnouncements() {
   } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
-function renderParentReport(r) {
+function renderParentReport(r, targetId) {
   const t = r.template || {};
   const d = r.domains || {};
   const cal = r.calendar || {};
@@ -4968,7 +5007,7 @@ function renderParentReport(r) {
        </div>`
     : '';
 
-  q('pReportBox').innerHTML = `
+  (q(targetId || 'pReportBox') || q('pReportBox')).innerHTML = `
     ${debtBanner}
     <div id="reportCard" style="background:#fff;color:#111;padding:16px 18px;font-family:'Inter','Segoe UI',Arial,sans-serif;
       font-size:11px;line-height:1.35;border:1px solid #333;max-width:1000px;margin:0 auto">
