@@ -5655,8 +5655,8 @@ function gtmcCardHTML(r, withId) {
   const obtainedBelow = got < Number(r.overallMarksObtainedBenchmark);
   const obtainedValue = done.length ? (obtainedColor ? `<span class="${obtainedBelow ? 'rc-score-below' : 'rc-score-at-or-above'}" style="color:${obtainedBelow ? '#b91c1c' : '#0756a8'}!important;font-weight:900!important;-webkit-print-color-adjust:exact;print-color-adjust:exact">${got}</span>` : got) : '—';
   const sum = [['Marks<br>Obtainable', max || '—'], ['Marks<br>Obtained', obtainedValue], ['Average', colouredSummary(avg, r.overallAverageBenchmark)]];
-  if (r.positionArm && r.positionArm.position != null) sum.push(['Position in<br>' + esc(r.positionArm.armName || r.student.className), esc(r.positionArm.position) + ' of ' + esc(r.positionArm.outOf)]);
-  if (r.positionClass && r.positionClass.position != null) sum.push(['Position across<br>' + esc(r.positionClass.baseName || 'Class'), esc(r.positionClass.position) + ' of ' + esc(r.positionClass.outOf)]);
+  if (r.positionArm && r.positionArm.position != null) sum.push(['Position in Class/Arm<br>' + esc(r.positionArm.armName || r.student.className), esc(r.positionArm.position) + ' of ' + esc(r.positionArm.outOf)]);
+  if (r.positionClass && r.positionClass.position != null) sum.push(['Position in General Class<br>' + esc(r.positionClass.baseName || 'Class'), esc(r.positionClass.position) + ' of ' + esc(r.positionClass.outOf)]);
   if (size) sum.push(['No. in<br>Class', size]);
   if (r.term !== 'Term1') [
     ['Term 1', r.term1Average, 'Term1'],
