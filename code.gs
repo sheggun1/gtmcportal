@@ -5650,7 +5650,7 @@ function adminGetFeeOverview(p, token) {
     due+=cd;paid+=cp;students+=cs;owing+=co;
     output.push({className:cn,students:cs,totalDue:Math.round(cd*100)/100,totalPaid:Math.round(cp*100)/100,outstanding:Math.round((cd-cp)*100)/100,studentsWithBalance:co});
   });
-  return {academicYear:year,term:term,classes:output,totalStudents:students,totalDue:Math.round(due*100)/100,totalPaid:Math.round(paid*100)/100,outstanding:Math.round((due-paid)*100)/100,studentsWithBalance:owing,collectionRate:due?Math.round(paid/due*10000)/100:0};
+  return {academicYear:year,term:term,classes:output.map(function(x){return {className:gtmcFeeClassKey_(x.className),students:x.students};}).filter(function(x,i,a){return a.findIndex(function(y){return y.className===x.className;})===i;}),totalStudents:students};
 }
 function adminGetFeeReceipt(p, token) {
   gtmcRequireBursar_(token); gtmcEnsureModuleSheets_(); const no=String(p.receiptNo||'').trim(); if(!no) throw new Error('Receipt number required.');
