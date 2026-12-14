@@ -2666,9 +2666,26 @@ async function saveTemplate() {
   };
   try {
     await api('adminSaveReportTemplate', { template });
-    q('tplStatus').innerHTML = `<div class="portal-note" style="background:#f0fdf4;border-color:#a7f3d0;color:#065f46">Template saved.</div>`;
-    toast('Template saved', 'ok');
-  } catch (e) { q('tplStatus').innerHTML = `<div class="portal-note" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">${esc(e.message)}</div>`; toast(e.message, 'err'); }
+    q('tplStatus').innerHTML = '<div class="portal-note">Template saved. Checking previously generated reports…</div>';
+    const refresh = await api('adminGetTemplateRefreshScopes', {});
+    const scopes = Array.isArray(refresh) ? refresh : (refresh.scopes || []);
+    if (!scopes.length) {
+      q('tplStatus').innerHTML = '<div class="portal-note" style="background:#f0fdf4;border-color:#a7f3d0;color:#065f46">Template saved. There are no previously generated report batches to refresh.</div>';
+      toast('Template saved', 'ok');
+      return;
+    }
+    let completed = 0;
+    for (const scope of scopes) {
+      q('tplStatus').innerHTML = '<div class="portal-note">Refreshing saved report cards: '+(completed+1)+' of '+scopes.length+' — '+esc(scope.className)+' / '+esc(scope.term)+' / '+esc(scope.academicYear)+'…</div>';
+      await prepareResultSnapshots(scope.className, scope.term, scope.academicYear, scope.status === 'ACTIVE');
+      completed++;
+    }
+    q('tplStatus').innerHTML = '<div class="portal-note" style="background:#f0fdf4;border-color:#a7f3d0;color:#065f46">Template saved. Refreshed '+completed+' existing report batch(es). Publication status was preserved.</div>';
+    toast('Template saved and existing reports refreshed', 'ok');
+  } catch (e) {
+    q('tplStatus').innerHTML = '<div class="portal-note" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">Template was saved if the save step completed, but the report refresh did not finish: '+esc(e.message)+'. Please retry after checking the Apps Script deployment.</div>';
+    toast(e.message, 'err');
+  }
 }
 
 async function createParent() {
