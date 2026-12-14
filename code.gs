@@ -282,6 +282,7 @@ function route(action, p) {
     case 'adminGetActiveResultSnapshot': return adminGetActiveResultSnapshot(p, p.token);
     case 'adminPreviewGeneratedResult': return adminPreviewGeneratedResult(p, p.token);
     case 'adminGetGeneratedResultBatch': return adminGetGeneratedResultBatch(p, p.token);
+    case 'adminGetTemplateRefreshScopes': return adminGetTemplateRefreshScopes(p, p.token);
     case 'adminIssueReportVerification': return adminIssueReportVerification_(p, p.token);
     case 'verifyReportCard':        return verifyReportCard_(p);
     case 'parentAskResultAI':       return parentAskResultAI(p, p.token);
@@ -607,6 +608,22 @@ function adminGetGeneratedResultBatch(p,token) {
   const students=gtmcSnapshotRows_().filter(r=>String(r.batch_id)===batch.id&&r.payload).map(r=>({studentId:String(r.student_id),className:className}));
   return {available:true,batchId:batch.id,status:batch.status,total:batch.total,prepared:batch.prepared,createdAt:batch.createdAt,students:students};
 }
+function adminGetTemplateRefreshScopes(p,token) {
+  requireRole(token,['admin']);
+  const sh=gtmcWorkflowSheet_('ResultSnapshotBatches',GTMC_BATCH_HEADERS_);
+  const rows=sh.getDataRange().getValues();
+  const latest={};
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i],status=String(r[6]||'');
+    if(status!=='READY'&&status!=='ACTIVE')continue;
+    const className=String(r[1]||''),term=String(r[2]||''),academicYear=String(r[3]||'');
+    if(!className||!term||!academicYear)continue;
+    const key=[className,term,academicYear,status].join('|');
+    latest[key]={className:className,term:term,academicYear:academicYear,status:status};
+  }
+  return Object.keys(latest).map(function(k){return latest[k];});
+}
+
 function adminPreviewGeneratedResult(p,token) {
   requireRole(token,['admin']);
   const className=String(p.className||'').trim(),term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim(),studentId=String(p.studentId||'').trim();
