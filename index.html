@@ -5636,7 +5636,8 @@ function gtmcCardHTML(r, withId) {
   const done = subs.filter(s => s.total != null);
   const got = done.reduce((a, s) => a + Number(s.total), 0), max = subs.length * 100;
   const avg = (done.length === subs.length && subs.length) ? Math.round(got / max * 10000) / 100 : null;
-  const size = r.armSize ?? r.classSize ?? r.totalStudents ?? r.numberInClass;
+  const armCount = r.armSize ?? (r.positionArm && r.positionArm.outOf) ?? null;
+  const generalClassCount = r.classSize ?? (r.positionClass && r.positionClass.outOf) ?? null;
 
   const rate = (o, k) => { const v = Number(o && o[k]); return v >= 1 && v <= 5 ? v : '—'; };
   const dom = (h, items, o) => `<tr><th colspan="2" class="rc-sub">${h}</th></tr>` +
@@ -5670,8 +5671,9 @@ function gtmcCardHTML(r, withId) {
     ? esc(r.positionClass.position) + ' of ' + esc(r.positionClass.outOf || r.classSize || '—')
     : 'Not ranked';
   sum.push(['Position in Class/Arm<br>' + esc((r.positionArm && r.positionArm.armName) || r.student.className), armRank]);
+  sum.push(['Number of Students<br>in this Arm', armCount == null ? '—' : esc(armCount)]);
   sum.push(['Position in General Class<br>' + esc((r.positionClass && r.positionClass.baseName) || String(r.student.className || '').replace(/([A-Z])$/i, '') || 'Class'), generalRank]);
-  if (size) sum.push(['No. in<br>Class', size]);
+  sum.push(['Number of Students<br>in General Class', generalClassCount == null ? '—' : esc(generalClassCount)]);
   if (r.term !== 'Term1') [
     ['Term 1', r.term1Average, 'Term1'],
     ['Term 2', r.term2Average, 'Term2'],
@@ -5689,6 +5691,17 @@ function gtmcCardHTML(r, withId) {
   const sig = t.principalSignatureUrl ? `<div><img src="${esc(t.principalSignatureUrl)}" alt="" onerror="this.remove()"><br>${esc(t.principalName || 'Principal')}</div>` : '';
   const stamp = t.schoolStampUrl ? `<div><img src="${esc(t.schoolStampUrl)}" alt="" onerror="this.remove()"></div>` : '';
   const rem = (label, txt) => `<div class="rc-rem"><b>${label}:</b> ${esc(txt || '—')}</div>`;
+  const formatReportDate = value => {
+    if (value == null || String(value).trim() === '') return '—';
+    const raw = String(value).trim();
+    let date = null, m;
+    if ((m = raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/))) date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    else if ((m = raw.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/))) date = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    else { const parsed = new Date(raw); if (!Number.isNaN(parsed.getTime())) date = parsed; }
+    return date && !Number.isNaN(date.getTime())
+      ? date.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
+      : raw;
+  };
   const rd = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
   const verificationBlock = r.verificationUrl
     ? `<div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;border-top:1px solid #dce6f1;margin-top:8px;padding-top:7px"><div style="text-align:right;font-size:8px;line-height:1.35"><b>AUTHENTICITY VERIFICATION</b><br>Scan to verify this report with GTMC<br><span style="color:#63778d">Official online verification</span></div><img class="rc-verify-qr" data-verify-url="${esc(r.verificationUrl)}" alt="GTMC report verification QR code" style="display:block;width:76px;height:76px;min-width:76px;object-fit:contain"></div>`
@@ -5724,8 +5737,8 @@ function gtmcCardHTML(r, withId) {
         <tr><td class="l" style="text-transform:none">No. of times present</td><td class="c">${f(present)}</td></tr>
         <tr><td class="l" style="text-transform:none">No. of times absent</td><td class="c">${f(absent)}</td></tr></tbody></table></div>` : ''}
       ${t.showTermDates !== false ? `<div><div class="rc-bar">Term Schedule</div><table class="rc-t"><tbody>
-        <tr><td class="l" style="text-transform:none">School close</td><td class="c">${esc(cal.school_vacates || '—')}</td></tr>
-        <tr><td class="l" style="text-transform:none">Next term resumes</td><td class="c">${esc(cal.next_term_begins || '—')}</td></tr></tbody></table></div>` : ''}
+        <tr><td class="l" style="text-transform:none">School close</td><td class="c">${esc(formatReportDate(cal.school_vacates))}</td></tr>
+        <tr><td class="l" style="text-transform:none">Next term resumes</td><td class="c">${esc(formatReportDate(cal.next_term_begins))}</td></tr></tbody></table></div>` : ''}
       ${(sig || stamp) ? `<div class="rc-sig">${sig}${stamp}</div>` : ''}
     </div>
   </div>
