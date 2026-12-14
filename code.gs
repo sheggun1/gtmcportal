@@ -3487,24 +3487,28 @@ function rankClassTerm_(className, term) {
 
     const termScores = termData[i];
     const totals = [];
-    let complete = true;
+    let hasRecordedScore = false;
+
+    // For the selected term, each subject total is T1 + T2 + T3 + Exam.
+    // Blank assessment cells count as zero; numeric entries (including 0)
+    // count as recorded scores. Students with no numeric scores are not ranked.
     for (let s = 0; s < subjects.length; s++) {
       const base = s * FIELDS.length;
       const fields = termScores.slice(base, base + FIELDS.length);
-      const nums = fields.map(function (v) {
-        return (v === '' || v === null || v === undefined) ? null : Number(v);
-      });
-      if (nums.every(function (n) { return n !== null && isFinite(n); })) {
-        totals.push(nums.reduce(function (a, b) { return a + b; }, 0));
-      } else {
-        complete = false;
-      }
+      const subjectTotal = fields.reduce(function (sum, value) {
+        if (value === '' || value === null || value === undefined) return sum;
+        const n = Number(value);
+        if (!isFinite(n)) return sum;
+        hasRecordedScore = true;
+        return sum + n;
+      }, 0);
+      totals.push(subjectTotal);
     }
-    if (!complete || !subjects.length) continue;
+    if (!hasRecordedScore || !subjects.length) continue;
 
-    const avg = Math.round(
-      totals.reduce(function (a, b) { return a + b; }, 0) / subjects.length * 100
-    ) / 100;
+    // Average = sum of all subject totals for this term / number of subjects.
+    const grandTotal = totals.reduce(function (sum, value) { return sum + value; }, 0);
+    const avg = Math.round((grandTotal / subjects.length) * 100) / 100;
 
     rows.push({ studentId: id, name: name, average: avg });
   }
