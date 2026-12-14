@@ -6473,5 +6473,44 @@ function printSubjectEnrolmentReport() {
   w.document.close(); w.focus(); w.print();
 }
 </script>
+<script>
+/* GTMC TERM DISPLAY LABELS — presentation only; stored/API values remain unchanged. */
+(function(){
+  if(window.__gtmcTermDisplayLabelsInstalled)return;
+  window.__gtmcTermDisplayLabelsInstalled=true;
+  var names={1:'First Term',2:'Second Term',3:'Third Term'};
+  function displayText(value){
+    return String(value).replace(new RegExp('\\\\bterm\\\\s*([123])\\\\b','gi'),function(match,n){return names[n]||match;});
+  }
+  function translateTextNode(node){
+    if(!node||node.nodeType!==3)return;
+    var parent=node.parentElement;
+    if(!parent||parent.closest('script,style,textarea'))return;
+    if(parent.tagName==='OPTION'&&!parent.hasAttribute('value'))parent.setAttribute('value',parent.value);
+    var before=node.nodeValue,after=displayText(before);
+    if(after!==before)node.nodeValue=after;
+  }
+  function translateTree(root){
+    if(!root)return;
+    if(root.nodeType===3){translateTextNode(root);return;}
+    if(root.nodeType!==1&&root.nodeType!==9&&root.nodeType!==11)return;
+    if(root.nodeType===1&&root.tagName==='OPTION'&&!root.hasAttribute('value'))root.setAttribute('value',root.value);
+    if(root.nodeType===1&&root.matches('script,style,textarea'))return;
+    var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),node;
+    while((node=walker.nextNode()))translateTextNode(node);
+  }
+  function start(){
+    translateTree(document.body);
+    var observer=new MutationObserver(function(records){
+      records.forEach(function(record){
+        if(record.type==='characterData')translateTextNode(record.target);
+        else if(record.type==='childList')record.addedNodes.forEach(translateTree);
+      });
+    });
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+</script>
 </body>
 </html>
