@@ -5825,7 +5825,40 @@ async function gtmcAddCardPage(doc, r, first) {
         if (clonedDocument.fonts && clonedDocument.fonts.ready) {
           // html2canvas performs its own layout; force a consistent system font fallback.
           const card = clonedDocument.querySelector('.rc');
-          if (card) { card.style.fontFamily = 'Arial, Helvetica, sans-serif'; const heading = card.querySelector('.rc-name'); if (heading) { heading.style.fontFamily = 'Arial, Helvetica, sans-serif'; heading.style.fontSize = '18px'; heading.style.fontWeight = '800'; heading.style.letterSpacing = '0'; heading.style.lineHeight = '1.2'; heading.style.whiteSpace = 'normal'; heading.style.wordBreak = 'normal'; heading.style.overflowWrap = 'normal'; } }
+          if (card) {
+            card.style.fontFamily = 'Arial, Helvetica, sans-serif';
+            const header = card.querySelector('.rc-head');
+            if (header) {
+              header.style.display = 'grid';
+              header.style.gridTemplateColumns = '76px minmax(0, 1fr) 76px';
+              header.style.columnGap = '8px';
+              header.style.alignItems = 'center';
+              header.style.width = '100%';
+            }
+            const center = card.querySelector('.rc-ctr');
+            if (center) {
+              center.style.minWidth = '0';
+              center.style.width = '100%';
+              center.style.textAlign = 'center';
+              center.style.overflow = 'visible';
+            }
+            const heading = card.querySelector('.rc-name');
+            if (heading) {
+              heading.style.display = 'block';
+              heading.style.width = '100%';
+              heading.style.maxWidth = '100%';
+              heading.style.boxSizing = 'border-box';
+              heading.style.fontFamily = 'Arial, Helvetica, sans-serif';
+              heading.style.fontSize = '15px';
+              heading.style.fontWeight = '700';
+              heading.style.letterSpacing = '0';
+              heading.style.lineHeight = '1.2';
+              heading.style.whiteSpace = 'normal';
+              heading.style.wordBreak = 'normal';
+              heading.style.overflowWrap = 'break-word';
+              heading.style.textAlign = 'center';
+            }
+          }
         }
       }
     });
