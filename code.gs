@@ -5506,11 +5506,17 @@ function gtmcValidatePeriod_(year, term) {
   if (!String(year || '').trim()) throw new Error('Academic year is required.');
   if (TERMS.indexOf(String(term || '')) < 0) throw new Error('Select a valid term.');
 }
-function gtmcCategories_() { return ['School Fees','Boarding Fees','Bus Fees','Other']; }
+function gtmcNormalizeFeeCategory_(value) {
+  const raw=String(value||'').trim();
+  const key=raw.toLowerCase().replace(/\\s+/g,' ');
+  const aliases={'school fees':'School Fees','boarding fees':'Boarding House Fees','boarding house fees':'Boarding House Fees','bus fees':'Bus Fees','other':'Other Fees','other fees':'Other Fees'};
+  return aliases[key] || raw;
+}
+function gtmcCategories_() { return ['School Fees','Boarding House Fees','Bus Fees','Other Fees']; }
 function gtmcActive_(r) { return r.active === '' || r.active === undefined || gtmcBool_(r.active); }
 function gtmcFinancialRows_(studentId, className, year, term) {
   const structures = sheetToObjects(getSheet('FeeStructures')).filter(function(r) {
-    return String(r.class)===className && String(r.academic_year)===year && String(r.term)===term && String(r.category)==='School Fees' && gtmcActive_(r);
+    return String(r.class)===className && String(r.academic_year)===year && String(r.term)===term && gtmcNormalizeFeeCategory_(r.category)==='School Fees' && gtmcActive_(r);
   });
   const charges = sheetToObjects(getSheet('StudentCharges')).filter(function(r) {
     return String(r.student_id)===studentId && String(r.class)===className && String(r.academic_year)===year && String(r.term)===term && gtmcActive_(r);
@@ -5519,10 +5525,10 @@ function gtmcFinancialRows_(studentId, className, year, term) {
     return String(r.student_id)===studentId && String(r.class)===className && String(r.academic_year)===year && String(r.term)===term && String(r.status||'posted').toLowerCase()==='posted';
   });
   const due = {};
-  structures.forEach(function(r) { due[String(r.category)] = (due[String(r.category)] || 0) + Number(r.amount || 0); });
-  charges.forEach(function(r) { due[String(r.category)] = (due[String(r.category)] || 0) + Number(r.amount || 0); });
+  structures.forEach(function(r) { const category=gtmcNormalizeFeeCategory_(r.category); due[category] = (due[category] || 0) + Number(r.amount || 0); });
+  charges.forEach(function(r) { const category=gtmcNormalizeFeeCategory_(r.category); due[category] = (due[category] || 0) + Number(r.amount || 0); });
   const paid = {};
-  payments.forEach(function(r) { paid[String(r.allocated_category)] = (paid[String(r.allocated_category)] || 0) + Number(r.amount || 0); });
+  payments.forEach(function(r) { const category=gtmcNormalizeFeeCategory_(r.allocated_category); paid[category] = (paid[category] || 0) + Number(r.amount || 0); });
   const categories = Array.from(new Set(Object.keys(due).concat(Object.keys(paid))));
   const lines = categories.map(function(category) {
     const amountDue = Math.round((due[category] || 0) * 100) / 100;
@@ -5536,13 +5542,13 @@ function gtmcFinancialRows_(studentId, className, year, term) {
 
 function adminSaveFeeStructure(p, token) {
   const user = gtmcRequireBursar_(token); gtmcEnsureModuleSheets_();
-  const cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(), category=String(p.category||'').trim();
+  const cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(), category=gtmcNormalizeFeeCategory_(p.category);
   gtmcValidatePeriod_(year,term); if(CLASSES.indexOf(cn)<0) throw new Error('Invalid class.');
   if(gtmcCategories_().indexOf(category)<0) throw new Error('Invalid fee category.');
   if(category!=='School Fees' && gtmcBool_(p.compulsory)) throw new Error('Only School Fees can be compulsory.');
   const amount=gtmcMoney_(p.amount,'Fee amount'); if(category==='School Fees' && amount<=0) throw new Error('School Fees must be greater than zero.');
   const sh=getSheet('FeeStructures'), rows=sheetToObjects(sh); let row=-1;
-  for(let i=0;i<rows.length;i++) if(String(rows[i].class)===cn&&String(rows[i].academic_year)===year&&String(rows[i].term)===term&&String(rows[i].category)===category){row=i+2;break;}
+  for(let i=0;i<rows.length;i++) if(String(rows[i].class)===cn&&String(rows[i].academic_year)===year&&String(rows[i].term)===term&&gtmcNormalizeFeeCategory_(rows[i].category)===category){row=i+2;break;}
   const values=[cn,year,term,category,amount,category==='School Fees',true,new Date(),user.email];
   if(row>0) sh.getRange(row,1,1,values.length).setValues([values]); else sh.appendRow(values);
   logAudit(user.email,'adminSaveFeeStructure',{className:cn,academicYear:year,term:term,category:category,amount:amount});
@@ -5550,16 +5556,16 @@ function adminSaveFeeStructure(p, token) {
 }
 function adminGetFeeStructures(p, token) {
   gtmcRequireBursar_(token); gtmcEnsureModuleSheets_();
-  return sheetToObjects(getSheet('FeeStructures')).filter(function(r){return (!p.className||String(r.class)===String(p.className))&&(!p.academicYear||String(r.academic_year)===String(p.academicYear))&&(!p.term||String(r.term)===String(p.term));});
+  return sheetToObjects(getSheet('FeeStructures')).filter(function(r){return (!p.className||String(r.class)===String(p.className))&&(!p.academicYear||String(r.academic_year)===String(p.academicYear))&&(!p.term||String(r.term)===String(p.term));}).map(function(r){const out=Object.assign({},r);out.category=gtmcNormalizeFeeCategory_(r.category);return out;});
 }
 function adminAssignStudentCharge(p, token) {
   const user=gtmcRequireBursar_(token); gtmcEnsureModuleSheets_();
-  const sid=String(p.studentId||'').trim(), cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(), category=String(p.category||'').trim();
+  const sid=String(p.studentId||'').trim(), cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(), category=gtmcNormalizeFeeCategory_(p.category);
   gtmcValidatePeriod_(year,term); const student=gtmcStudent_(sid,cn);
-  if(['Boarding Fees','Bus Fees','Other'].indexOf(category)<0) throw new Error('Optional charge category must be Boarding Fees, Bus Fees or Other.');
+  if(['Boarding House Fees','Bus Fees','Other Fees'].indexOf(category)<0) throw new Error('Optional charge category must be Boarding House Fees, Bus Fees or Other Fees.');
   let rawAmount=p.amount;
   if(rawAmount===undefined||rawAmount===null||rawAmount==='') {
-    const preset=sheetToObjects(getSheet('FeeStructures')).find(function(r){return String(r.class)===cn&&String(r.academic_year)===year&&String(r.term)===term&&String(r.category)===category&&gtmcActive_(r);});
+    const preset=sheetToObjects(getSheet('FeeStructures')).find(function(r){return String(r.class)===cn&&String(r.academic_year)===year&&String(r.term)===term&&gtmcNormalizeFeeCategory_(r.category)===category&&gtmcActive_(r);});
     if(!preset) throw new Error('Enter an amount or configure a default amount for this optional fee category and class.');
     rawAmount=preset.amount;
   }
@@ -5573,7 +5579,7 @@ function adminCancelStudentCharge(p, token) {
   const user=gtmcRequireBursar_(token); gtmcEnsureModuleSheets_(); const id=String(p.chargeId||'').trim(); if(!id) throw new Error('Charge ID required.');
   const sh=getSheet('StudentCharges'), data=sh.getDataRange().getValues(), headers=data[0].map(String), ix=headers.indexOf('charge_id'), ax=headers.indexOf('active');
   for(let i=1;i<data.length;i++) if(String(data[i][ix])===id){
-    const payments=sheetToObjects(getSheet('FeePayments')).filter(function(r){return String(r.student_id)===String(data[i][1])&&String(r.academic_year)===String(data[i][4])&&String(r.term)===String(data[i][5])&&String(r.allocated_category)===String(data[i][6])&&String(r.status||'posted')==='posted';});
+    const payments=sheetToObjects(getSheet('FeePayments')).filter(function(r){return String(r.student_id)===String(data[i][1])&&String(r.academic_year)===String(data[i][4])&&String(r.term)===String(data[i][5])&&gtmcNormalizeFeeCategory_(r.allocated_category)===gtmcNormalizeFeeCategory_(data[i][6])&&String(r.status||'posted')==='posted';});
     if(payments.length) throw new Error('This charge has payments against its category. Reverse/refund the payment before cancelling the charge.');
     sh.getRange(i+1,ax+1).setValue(false); logAudit(user.email,'adminCancelStudentCharge',{chargeId:id}); return {success:true};
   }
@@ -5584,11 +5590,11 @@ function adminGetStudentFeeStatement(p, token) {
   const sid=String(p.studentId||'').trim(), cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim();
   if(!sid||!cn) throw new Error('Student and class are required.'); gtmcValidatePeriod_(year,term);
   const student=gtmcStudent_(sid,cn), statement=gtmcFinancialRows_(sid,cn,year,term);
-  return {student:student,academicYear:year,term:term,lines:statement.lines,charges:sheetToObjects(getSheet('StudentCharges')).filter(function(x){return String(x.student_id)===sid&&String(x.class)===cn&&String(x.academic_year)===year&&String(x.term)===term&&gtmcActive_(x);}),totalDue:statement.totalDue,totalPaid:statement.totalPaid,balance:statement.balance,payments:statement.payments};
+  return {student:student,academicYear:year,term:term,lines:statement.lines,charges:sheetToObjects(getSheet('StudentCharges')).filter(function(x){return String(x.student_id)===sid&&String(x.class)===cn&&String(x.academic_year)===year&&String(x.term)===term&&gtmcActive_(x);}).map(function(x){const out=Object.assign({},x);out.category=gtmcNormalizeFeeCategory_(x.category);return out;}),totalDue:statement.totalDue,totalPaid:statement.totalPaid,balance:statement.balance,payments:statement.payments};
 }
 function adminRecordFeePayment(p, token) {
   const user=gtmcRequireBursar_(token); gtmcEnsureModuleSheets_();
-  const sid=String(p.studentId||'').trim(), cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(), category=String(p.category||'').trim();
+  const sid=String(p.studentId||'').trim(), cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(), category=gtmcNormalizeFeeCategory_(p.category);
   gtmcValidatePeriod_(year,term); const student=gtmcStudent_(sid,cn); const amount=gtmcMoney_(p.amount,'Payment amount');
   if(amount<=0) throw new Error('Payment amount must be greater than zero.');
   if(gtmcCategories_().indexOf(category)<0) throw new Error('Select a valid fee category.');
@@ -5621,7 +5627,7 @@ function adminGetFeeOverview(p, token) {
   gtmcRequireBursar_(token); gtmcEnsureModuleSheets_();
   const year=String(p.academicYear||'').trim(), term=String(p.term||'').trim(); gtmcValidatePeriod_(year,term);
   const classes=p.className?[String(p.className)]:CLASSES;
-  const structures=sheetToObjects(getSheet('FeeStructures')).filter(function(r){return String(r.academic_year)===year&&String(r.term)===term&&String(r.category)==='School Fees'&&gtmcActive_(r);});
+  const structures=sheetToObjects(getSheet('FeeStructures')).filter(function(r){return String(r.academic_year)===year&&String(r.term)===term&&gtmcNormalizeFeeCategory_(r.category)==='School Fees'&&gtmcActive_(r);});
   const charges=sheetToObjects(getSheet('StudentCharges')).filter(function(r){return String(r.academic_year)===year&&String(r.term)===term&&gtmcActive_(r);});
   const payments=sheetToObjects(getSheet('FeePayments')).filter(function(r){return String(r.academic_year)===year&&String(r.term)===term&&String(r.status||'posted').toLowerCase()==='posted';});
   const feeByClass={}, chargeByStudent={}, paidByStudent={};
