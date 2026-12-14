@@ -49,6 +49,12 @@
     var state=effective_(read_(),user.email);
     if(state.closed)throw new Error('Teacher data entry is currently closed by the school administrator. You can still view records. Contact the administrator if you need access.');
   }
+  function teacherInputAccess_(token){
+    var user=verifyToken(token);
+    if(!isTeacher_(user))throw new Error('This access check is for teacher accounts only.');
+    var state=effective_(read_(),user.email);
+    return {closed:!!state.closed,message:'Teacher score entry is currently closed by the school administrator. You can still view student performance and existing records. Please contact the administrator if you need access.'};
+  }
   function admin_(token){return requireRole(token,['admin']);}
   function listTeachers_(){
     var rows=sheetToObjects(getSheet('Users'));
@@ -89,6 +95,7 @@
   var originalRoute=route;
   route=function(action,p){
     p=p||{};
+    if(action==='teacherGetInputAccess')return teacherInputAccess_(p.token);
     if(p.token){
       var u=verifyToken(p.token);
       assertOpen_(u,action);
