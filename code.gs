@@ -5508,7 +5508,7 @@ function gtmcValidatePeriod_(year, term) {
 }
 function gtmcNormalizeFeeCategory_(value) {
   const raw=String(value||'').trim();
-  const key=raw.toLowerCase().replace(/\\s+/g,' ');
+  const key=raw.toLowerCase().replace(/\s+/g,' ');
   const aliases={'school fees':'School Fees','boarding fees':'Boarding House Fees','boarding house fees':'Boarding House Fees','bus fees':'Bus Fees','other':'Other Fees','other fees':'Other Fees'};
   return aliases[key] || raw;
 }
