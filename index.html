@@ -4455,6 +4455,11 @@ async function renderParent() {
     <div class="page-head"><h1>Parent Portal</h1><p>Check your ward’s test performance and academic progress.</p></div>
 
     <div class="panel active" data-panel="report">
+      <div id="pFeeTopBanner" class="card" style="border:2px solid #0756a8;background:linear-gradient(135deg,#eff6ff,#ffffff);padding:18px 22px;margin-bottom:14px">
+        <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0756a8">Term Fee · <span id="pFeeTopPeriod">Term 1 · 2026/2027</span></div>
+        <div id="pFeeTopAmount" style="font-size:30px;line-height:1.2;font-weight:900;color:#043e7a;margin-top:5px">Loading term fee…</div>
+        <div id="pFeeTopStudent" style="font-size:12px;font-weight:700;color:#63778d;margin-top:4px">Your selected child’s total fee for this term</div>
+      </div>
       <div class="card toolbar">
         <div class="grid cols-3">
           <div><label>Ward</label><select id="pWard"></select></div>
@@ -4615,6 +4620,10 @@ async function parentLoadFees() {
   try {
     const data=await api('parentGetFeeStatement',{studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term});
     const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
+    const topAmount=q('pFeeTopAmount'),topPeriod=q('pFeeTopPeriod'),topStudent=q('pFeeTopStudent');
+    if(topAmount)topAmount.textContent=money(data.totalDue);
+    if(topPeriod)topPeriod.textContent=String(term).replace('Term','Term ')+' · '+academicYear;
+    if(topStudent)topStudent.textContent=(data.student?.name||ward.studentName)+' · '+(data.student?.className||ward.className)+' — total fee for this term';
     const lines=Array.isArray(data.lines)?data.lines:[];
     const payments=Array.isArray(data.payments)?data.payments:[];
     const lineRows=lines.length?lines.map(x=>`<tr><td>${esc(x.category||'Fee')}</td><td style="text-align:right">${money(x.amountDue)}</td><td style="text-align:right">${money(x.amountPaid)}</td><td style="text-align:right;font-weight:700">${money(x.balance)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No fees have been assigned for this term.</td></tr>';
