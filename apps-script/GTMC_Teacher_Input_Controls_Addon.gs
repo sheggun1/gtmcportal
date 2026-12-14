@@ -47,13 +47,18 @@
   function assertOpen_(user,action){
     if(!user||!isTeacher_(user)||action==='teacherGetInputAccess'||action==='logout')return;
     var state=effective_(read_(),user.email);
-    if(state.closed)throw new Error('Teacher access is currently closed by the school administrator. '+(state.closeAt?'Scheduled closing: '+state.closeAt+'. ':'')+'Please contact the school administrator.');
+    if(!state.closed)return;
+    if(state.source==='school-wide'||state.source==='scheduled')
+      throw new Error('Teacher access is currently closed by the school administrator. '+(state.closeAt?'Scheduled closing: '+state.closeAt+'. ':'')+'Please contact the school administrator.');
+    if(WRITE_ACTIONS[action])
+      throw new Error('Teacher data entry is currently closed by the school administrator. You can still view records. Contact the administrator if you need access.');
   }
   function getTeacherInputAccess_(token){
     var user=verifyToken(token);
     if(!isTeacher_(user))throw new Error('This access check is for teacher accounts only.');
     var state=effective_(read_(),user.email);
-    return {closed:!!state.closed,source:state.source||'open',closeAt:state.closeAt||'',message:'Teacher access is currently closed by the school administrator. Please contact the school administrator.'};
+    var schoolWide=!!state.closed&&(state.source==='school-wide'||state.source==='scheduled');
+    return {closed:schoolWide,dataEntryClosed:!!state.closed,source:state.source||'open',closeAt:state.closeAt||'',message:'Teacher access is currently closed by the school administrator. Please contact the school administrator.'};
   }
   function admin_(token){return requireRole(token,['admin']);}
   function listTeachers_(){
