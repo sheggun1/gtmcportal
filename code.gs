@@ -280,6 +280,7 @@ function route(action, p) {
     case 'adminApplyResultChange': return adminApplyResultChange(p, p.token);
     case 'adminRejectResultChange': return adminRejectResultChange(p, p.token);
     case 'adminGetActiveResultSnapshot': return adminGetActiveResultSnapshot(p, p.token);
+    case 'adminPreviewGeneratedResult': return adminPreviewGeneratedResult(p, p.token);
     case 'adminIssueReportVerification': return adminIssueReportVerification_(p, p.token);
     case 'verifyReportCard':        return verifyReportCard_(p);
     case 'parentAskResultAI':       return parentAskResultAI(p, p.token);
@@ -591,6 +592,21 @@ function adminFinalizeResultSnapshotBatch(p,token) {
   logAudit(admin.email,'adminFinalizeResultSnapshotBatch',{batchId:batchId,className:className,term:term,academicYear:academicYear,prepared:count,activated:activate,changeId:changeId});
   return {success:true,prepared:count,activated:activate};
 }
+function adminPreviewGeneratedResult(p,token) {
+  requireRole(token,['admin']);
+  const className=String(p.className||'').trim(),term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim(),studentId=String(p.studentId||'').trim();
+  if(CLASSES.indexOf(className)<0||TERMS.indexOf(term)<0||!academicYear||!studentId)throw new Error('Choose a valid class, term, year and student.');
+  const batches=gtmcWorkflowSheet_('ResultSnapshotBatches',GTMC_BATCH_HEADERS_).getDataRange().getValues();
+  let batchId='';
+  for(let i=batches.length-1;i>=1;i--){
+    if(String(batches[i][1])===className&&String(batches[i][2])===term&&String(batches[i][3])===academicYear&&['READY','ACTIVE'].indexOf(String(batches[i][6]))>=0){batchId=String(batches[i][0]);break;}
+  }
+  if(!batchId)throw new Error('No generated report cards are ready for this class and period. Generate them first.');
+  const hit=gtmcSnapshotRows_().find(r=>String(r.batch_id)===batchId&&String(r.student_id)===studentId);
+  if(!hit||!hit.payload)throw new Error('The selected student report is not present in the completed generated batch.');
+  try{return JSON.parse(String(hit.payload));}catch(e){throw new Error('The saved report card could not be read.');}
+}
+
 function adminGetActiveResultSnapshot(p,token) {
   requireRole(token,['admin']);
   const className=String(p.className||'').trim(),term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim();
