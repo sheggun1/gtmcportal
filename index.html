@@ -1270,6 +1270,15 @@ async function renderAdmin() {
       <div class="card"><div class="row" style="justify-content:space-between"><div><h2>Submission Overview</h2><p class="sub">Counts are loaded from the existing system; unavailable data is shown as an error, not guessed.</p></div><button class="sec sm" onclick="loadAdminDashboard()">Refresh dashboard</button></div><div id="dashOverview" class="portal-note">Loading dashboard data…</div></div>
     </div>
 
+    <div class="panel" data-panel="studentNames">
+      <div class="gtmc-module-hero" data-module="studentNames"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>STUDENT RECORDS</span><span class="gtmc-module-eyebrow-line"></span></div><h1>Student Name Management</h1><p>Find a student by class or search across the school, then correct the student's registered name.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">SCHOOL PORTAL</span><span class="gtmc-module-aside-rule"></span><span class="gtmc-module-aside-caption">Accurate. Consistent. Connected.</span></div></div>
+      <div class="card"><h2>Find Student</h2><p class="sub">Choose a class to view its students, or enter a name / student ID and search across all classes.</p>
+        <div class="grid cols-3"><div><label>Class / Arm</label><select id="snClass" onchange="loadStudentNameRecords()"><option value="">Choose class</option></select></div><div><label>Search all classes</label><input id="snSearch" placeholder="Student name or student ID" onkeydown="if(event.key==='Enter')searchStudentNameRecords()"></div><div style="display:flex;align-items:flex-end;gap:8px"><button class="blue" onclick="searchStudentNameRecords()">Search</button><button class="sec" onclick="clearStudentNameSearch()">Clear</button></div></div>
+        <div id="snStatus" class="portal-note" style="margin-top:12px">Choose a class or search by student name / ID.</div>
+      </div>
+      <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2>Student Records</h2><p class="sub">Only the student's name can be edited here. Student ID and class remain unchanged.</p></div><button class="sec sm" onclick="loadStudentNameRecords()">Refresh</button></div><div id="snRows"><div class="empty">No students loaded.</div></div></div>
+    </div>
+
     <div class="panel" data-panel="teachers">
       <div class="gtmc-module-hero" data-module="teachers"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>PEOPLE</span><span class="gtmc-module-eyebrow-line"></span></div><h1>Staff Management</h1><p>Create staff accounts, assign responsibilities and manage teacher records.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">SCHOOL PORTAL</span><span class="gtmc-module-aside-rule"></span><span class="gtmc-module-aside-caption">Organised. Connected. Informed.</span></div></div>
       <div class="card">
@@ -1715,6 +1724,7 @@ async function renderAdmin() {
   const navItems = [
     { title: 'Overview', tabs: [ { id: 'dashboard', label: 'Dashboard' } ] },
     { title: 'People', tabs: [
+      { id: 'studentNames', label: 'Student Names' },
       { id: 'teachers', label: 'Teachers' },
       { id: 'parents', label: 'Parent Portal' },
     ]},
@@ -1753,6 +1763,7 @@ async function renderAdmin() {
   buildNav(navItems, 'dashboard');
 
   assignNavOnload('dashboard', 'loadAdminDashboard');
+  assignNavOnload('studentNames', 'loadStudentNameRecords');
   assignNavOnload('subjectEnrolment', 'loadSubjectEnrolmentReport');
   assignNavOnload('scoreCompletion', 'loadActualScoreCompletionReport');
   assignNavOnload('submissions', 'loadSubmissions');
@@ -1782,7 +1793,7 @@ async function renderAdmin() {
 
   const classes = await loadClasses();
   window.__gtmcClasses = classes;
-  ['seClass','tClass','tClassTeacherClass','pubClass','remClass','trClass','linkClass','dmnClass','dbClass','pdfClass','perfClass','brClass','assPubClass'].forEach(id => {
+  ['snClass','seClass','tClass','tClassTeacherClass','pubClass','remClass','trClass','linkClass','dmnClass','dbClass','pdfClass','perfClass','brClass','assPubClass'].forEach(id => {
     const el = q(id); if (el) { const old = el.value; el.innerHTML = '<option value="">Choose class</option>' + classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''); if (classes.includes(old)) el.value = old; else if (classes.length) el.value = classes[0]; }
   });
   q('annClasses').innerHTML = classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -1802,6 +1813,64 @@ async function renderAdmin() {
    ============================================================ *//* ============================================================
    CONTINUED FROM PART 1 — admin functions (existing, unchanged)
    ============================================================ */
+
+
+let STUDENT_NAME_ROWS = [];
+async function loadStudentNameRecords() {
+  const box = q('snRows'), cls = q('snClass') ? q('snClass').value : '';
+  if (!box) return;
+  if (!cls) { box.innerHTML = '<div class="empty">Choose a class or use Search to find a student across all classes.</div>'; return; }
+  box.innerHTML = '<div class="empty">Loading students…</div>';
+  try {
+    const rows = await api('getStudents', { className: cls });
+    STUDENT_NAME_ROWS = (rows || []).map(r => Object.assign({}, r, { class: r.class || cls }));
+    renderStudentNameRows(STUDENT_NAME_ROWS);
+    if (q('snStatus')) q('snStatus').textContent = STUDENT_NAME_ROWS.length + ' student(s) loaded from ' + cls + '.';
+  } catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
+async function searchStudentNameRecords() {
+  const term = String(q('snSearch') ? q('snSearch').value : '').trim().toLowerCase();
+  if (!term) return loadStudentNameRecords();
+  const box = q('snRows'); if (!box) return;
+  box.innerHTML = '<div class="empty">Searching all classes…</div>';
+  try {
+    const classes = window.__gtmcClasses || await loadClasses();
+    const lists = await Promise.all(classes.map(async cls => (await api('getStudents', { className: cls })).map(r => Object.assign({}, r, { class: r.class || cls }))));
+    STUDENT_NAME_ROWS = lists.flat();
+    const found = STUDENT_NAME_ROWS.filter(r => String(r.name || '').toLowerCase().includes(term) || String(r.student_id || '').toLowerCase().includes(term));
+    renderStudentNameRows(found);
+    if (q('snStatus')) q('snStatus').textContent = found.length + ' matching student(s) found across ' + classes.length + ' classes.';
+  } catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
+function renderStudentNameRows(rows) {
+  const box = q('snRows'); if (!box) return;
+  if (!rows.length) { box.innerHTML = '<div class="empty">No matching students found.</div>'; return; }
+  window.__studentNameEditRows = rows;
+  box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Current Name</th><th>Class / Arm</th><th>New Name</th><th>Action</th></tr></thead><tbody>' +
+    rows.map((r,i) => '<tr><td style="font-family:ui-monospace;font-size:12px">' + esc(r.student_id) + '</td><td><strong>' + esc(r.name) + '</strong></td><td>' + esc(r.class) + '</td><td><input id="snName_' + i + '" value="' + esc(r.name) + '" maxlength="120" aria-label="New name for ' + esc(r.name) + '" style="min-width:190px"></td><td><button class="blue sm" onclick="saveStudentNameChange(' + i + ')">Save Name</button></td></tr>').join('') +
+    '</tbody></table></div>';
+}
+async function saveStudentNameChange(index) {
+  const r = (window.__studentNameEditRows || [])[index], input = q('snName_' + index);
+  if (!r || !input) return;
+  const name = input.value.replace(/\\s+/g, ' ').trim();
+  if (!name) return toast('Student name cannot be empty.', 'err');
+  if (name === r.name) return toast('No change to save.', 'info');
+  if (!confirm('Change "' + r.name + '" to "' + name + '" for ' + r.student_id + ' (' + r.class + ')?')) return;
+  try {
+    await api('adminRenameStudent', { student_id: r.student_id, className: r.class, name: name });
+    toast('Student name updated. Existing student ID and linked records are preserved.', 'ok');
+    if (q('snSearch') && q('snSearch').value.trim()) await searchStudentNameRecords();
+    else await loadStudentNameRecords();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function clearStudentNameSearch() {
+  if (q('snSearch')) q('snSearch').value = '';
+  if (q('snClass')) q('snClass').value = '';
+  STUDENT_NAME_ROWS = [];
+  if (q('snRows')) q('snRows').innerHTML = '<div class="empty">Choose a class or search by student name / ID.</div>';
+  if (q('snStatus')) q('snStatus').textContent = 'Choose a class or search by student name / ID.';
+}
 
 async function loadAdminDashboard() {
   const overview = q('dashOverview');
