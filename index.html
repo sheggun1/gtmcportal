@@ -750,8 +750,53 @@ async function isOfficer() {
   return list.indexOf(me) !== -1;
 }
 
+function showTeacherInputLock_(message) {
+  var app=q('appView'); if(app)app.style.display='none';
+  var login=q('loginView'); if(login)login.style.display='none';
+  var screen=q('teacherInputLockScreen');
+  if(!screen){
+    screen=document.createElement('div');screen.id='teacherInputLockScreen';
+    screen.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px;background:#f1f6fc;font-family:Arial,sans-serif;';
+    document.body.appendChild(screen);
+  }
+  screen.innerHTML='<div style="width:100%;max-width:520px;background:#fff;border:1px solid #dce6f1;border-top:6px solid #0756a8;border-radius:14px;padding:32px 26px;box-shadow:0 12px 32px rgba(24,50,74,.12);text-align:center"><div style="width:58px;height:58px;margin:0 auto 16px;border-radius:50%;background:#eff6ff;color:#0756a8;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800">!</div><h1 style="font-size:21px;color:#0756a8;margin:0 0 10px">Teacher Access Temporarily Closed</h1><p style="font-size:14px;line-height:1.7;color:#465b70;margin:0 0 22px">'+esc(message||'Teacher access is currently closed by the school administrator. Please contact the school administrator.')+'</p><p style="font-size:12px;color:#718398;margin:0 0 20px">The teacher portal and its records are unavailable while this control is active.</p><button onclick="logout()" style="background:#0756a8;color:#fff;border:0;border-radius:6px;padding:11px 24px;font-weight:700">Log Out</button></div>';
+  screen.style.display='flex';
+  window.__gtmcTeacherLocked=true;
+}
+function clearTeacherInputLock_(){
+  var screen=q('teacherInputLockScreen');if(screen)screen.remove();
+  window.__gtmcTeacherLocked=false;
+}
+function startTeacherInputControlMonitor_(){
+  if(window.__gtmcTeacherInputMonitor)return;
+  window.__gtmcTeacherInputMonitor=setInterval(async function(){
+    if(!S.token||!S.user||!(hasRole('class_teacher')||hasRole('subject_teacher')))return;
+    try{
+      var state=await api('teacherGetInputAccess',{});
+      if(state&&state.closed){showTeacherInputLock_(state.message);return;}
+      if(window.__gtmcTeacherLocked){clearTeacherInputLock_();boot();}
+    }catch(e){showTeacherInputLock_('The school-wide teacher access setting could not be verified. The teacher portal is blocked until access can be confirmed. Please contact the school administrator.');}
+  },20000);
+}
+
 async function boot() {
   if (!S.token || !S.user) { logout(); return; }
+  if(hasRole('class_teacher')||hasRole('subject_teacher')){
+    try{
+      var teacherAccess=await api('teacherGetInputAccess',{});
+      if(teacherAccess&&teacherAccess.closed){
+        showTeacherInputLock_(teacherAccess.message);
+        startTeacherInputControlMonitor_();
+        return;
+      }
+      clearTeacherInputLock_();
+      startTeacherInputControlMonitor_();
+    }catch(accessError){
+      showTeacherInputLock_('The school-wide teacher access setting could not be verified. The teacher portal is blocked until access can be confirmed. Please contact the school administrator. ('+accessError.message+')');
+      startTeacherInputControlMonitor_();
+      return;
+    }
+  }
   if(!window.__gtmcSessionHeartbeat){window.__gtmcSessionHeartbeat=setInterval(()=>{if(S.token&&S.user&&document.visibilityState==='visible')api('sessionActivity',{}).catch(()=>{});},600000);}
   q('loginView').style.display = 'none';
   q('appView').style.display = 'flex';
