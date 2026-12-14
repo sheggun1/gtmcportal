@@ -4455,12 +4455,6 @@ async function renderParent() {
     <div class="page-head"><h1>Parent Portal</h1><p>Check your ward’s test performance and academic progress.</p></div>
 
     <div class="panel active" data-panel="report">
-      <div id="pFeeTopBanner" class="card" style="border:3px solid #0756a8;background:linear-gradient(135deg,#eaf3ff,#ffffff);padding:30px 24px;margin-bottom:16px;text-align:center;min-height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center">
-        <div id="pFeeTopTitle" style="font-size:clamp(22px,4vw,34px);line-height:1.15;font-weight:950;letter-spacing:.035em;text-transform:uppercase;color:#043e7a">SCHOOL FEES FOR SECOND TERM</div>
-        <div id="pFeeTopPeriod" style="font-size:14px;font-weight:800;color:#0756a8;margin-top:8px">Term 2 · 2026/2027</div>
-        <div id="pFeeTopAmount" style="font-size:clamp(34px,6vw,48px);line-height:1.15;font-weight:950;color:#043e7a;margin-top:12px">Loading fee…</div>
-        <div id="pFeeTopStudent" style="font-size:13px;font-weight:700;color:#63778d;margin-top:7px">Your selected child’s total fee for this term</div>
-      </div>
       <div class="card toolbar">
         <div class="grid cols-3">
           <div><label>Ward</label><select id="pWard"></select></div>
@@ -4501,6 +4495,12 @@ async function renderParent() {
     </div>
 
     <div class="panel" data-panel="fees">
+      <div id="pFeeTopBanner" class="card" style="border:3px solid #0756a8;background:linear-gradient(135deg,#eaf3ff,#ffffff);padding:30px 24px;margin-bottom:16px;text-align:center;min-height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center">
+        <div id="pFeeTopTitle" style="font-size:clamp(22px,4vw,34px);line-height:1.15;font-weight:950;letter-spacing:.035em;text-transform:uppercase;color:#043e7a">SCHOOL FEES FOR SECOND TERM</div>
+        <div id="pFeeTopPeriod" style="font-size:14px;font-weight:800;color:#0756a8;margin-top:8px">Term 2 · 2026/2027</div>
+        <div id="pFeeTopAmount" style="font-size:clamp(34px,6vw,48px);line-height:1.15;font-weight:950;color:#043e7a;margin-top:12px">Loading fee…</div>
+        <div id="pFeeTopStudent" style="font-size:13px;font-weight:700;color:#63778d;margin-top:7px">Your selected child’s total fee for this term</div>
+      </div>
       <div class="card toolbar">
         <h2>My Child’s Fees</h2>
         <p class="sub">View the fee breakdown, payments and outstanding balance for your linked child only.</p>
