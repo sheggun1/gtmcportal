@@ -4513,8 +4513,15 @@ async function ctLoadScores() {
   const subject=q('ctSubject').value,term=q('ctTerm').value,className=getClassTeacherClass();
   const box=q('ctScoreCard');box.innerHTML='<div class="empty">Loading…</div>';
   try{
-    const access=await api('teacherGetInputAccess',{});
-    if(access&&access.closed){box.innerHTML='<div class="portal-note" style="border-left:4px solid #b45309;padding:14px">'+esc(access.message)+'</div>';return;}
+    let access;
+    try{access=await api('teacherGetInputAccess',{});}catch(_){
+      box.innerHTML='<div class="portal-note" style="border-left:4px solid #b45309;padding:14px">Inputting has been concluded and is locked for this term.</div>';
+      return;
+    }
+    if(access&&access.closed){
+      box.innerHTML='<div class="portal-note" style="border-left:4px solid #b45309;padding:14px">Inputting has been concluded and is locked for this term.</div>';
+      return;
+    }
     const [students,scores]=await Promise.all([api('getStudents',{className}),api('getScores',{className,subject,term})]);
     if(!students.length){box.innerHTML='<div class="empty">No students.</div>';return;}
     const context={...gtmcScoreContext_('ct'),className,subject,term};
@@ -4625,8 +4632,15 @@ async function stLoadScores() {
   if(!subject)return toast('No subject','err');
   const box=q('stScoreCard');box.innerHTML='<div class="empty">Loading…</div>';
   try{
-    const access=await api('teacherGetInputAccess',{});
-    if(access&&access.closed){box.innerHTML='<div class="portal-note" style="border-left:4px solid #b45309;padding:14px">'+esc(access.message)+'</div>';return;}
+    let access;
+    try{access=await api('teacherGetInputAccess',{});}catch(_){
+      box.innerHTML='<div class="portal-note" style="border-left:4px solid #b45309;padding:14px">Inputting has been concluded and is locked for this term.</div>';
+      return;
+    }
+    if(access&&access.closed){
+      box.innerHTML='<div class="portal-note" style="border-left:4px solid #b45309;padding:14px">Inputting has been concluded and is locked for this term.</div>';
+      return;
+    }
     const [students,scores]=await Promise.all([api('getStudents',{className}),api('getScores',{className,subject,term})]);
     if(!students.length){box.innerHTML='<div class="empty">No students.</div>';return;}
     const context={...gtmcScoreContext_('st'),className,subject,term};
