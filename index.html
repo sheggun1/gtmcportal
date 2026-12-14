@@ -4904,8 +4904,10 @@ function printCurrentResult() {
 
 async function downloadCurrentReportPDF() {
   const report = q('reportCard');
-  if (!report || !window.__CURRENT_RESULT) {
-    toast('Load a student result before downloading the PDF.', 'err');
+  const result = window.__CURRENT_RESULT;
+  const ward = window.__CURRENT_WARD || {};
+  if (!report || !result) {
+    toast('Load a published student result before downloading the PDF.', 'err');
     return;
   }
   if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
@@ -4916,9 +4918,29 @@ async function downloadCurrentReportPDF() {
   const oldText = btn ? btn.textContent : '';
   try {
     if (btn) { btn.disabled = true; btn.textContent = 'Preparing PDF…'; }
+
+    // Published results are rendered from the already-loaded Parent Portal result.
+    // Wait for fonts and report images so older published results export cleanly too.
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const reportImages = Array.from(report.querySelectorAll('img'));
+    await Promise.all(reportImages.map(img => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      if (typeof img.decode === 'function') return img.decode().catch(() => {});
+      return new Promise(resolve => {
+        img.onload = resolve;
+        img.onerror = resolve;
+      });
+    }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
     const canvas = await window.html2canvas(report, {
-      scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+      scale: 3,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
       windowWidth: Math.max(report.scrollWidth, report.clientWidth),
+      imageTimeout: 15000,
       onclone: clonedDoc => {
         const cloned = clonedDoc.getElementById('reportCard');
         if (cloned) {
@@ -4926,9 +4948,11 @@ async function downloadCurrentReportPDF() {
           cloned.style.maxWidth = 'none';
           cloned.style.boxShadow = 'none';
           cloned.style.borderRadius = '0';
+          cloned.style.fontFamily = 'Arial, Helvetica, sans-serif';
         }
       }
     });
+
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
     const pageW = pdf.internal.pageSize.getWidth();
@@ -4941,13 +4965,13 @@ async function downloadCurrentReportPDF() {
     const imageH = canvas.height * ratio;
     const x = (pageW - imageW) / 2;
     const y = (pageH - imageH) / 2;
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', x, y, imageW, imageH, undefined, 'FAST');
-    const ward = window.__CURRENT_WARD || {};
-    const studentName = (ward.studentName || window.__CURRENT_RESULT.student?.name || 'Student').replace(/[^\w-]+/g, '_');
-    const term = (q('pTerm')?.value || window.__CURRENT_RESULT.term || 'Term').replace(/[^\w-]+/g, '_');
-    const year = (q('pYear')?.value || window.__CURRENT_RESULT.academicYear || '').replace(/[^\w-]+/g, '_');
-    pdf.save(`${studentName}_${term}_${year}_Result.pdf`);
-    toast('Result PDF downloaded (single A4 landscape page).', 'ok');
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, y, imageW, imageH, undefined, 'FAST');
+
+    const studentName = String(ward.studentName || result.student?.name || 'Student').trim();
+    const className = String(ward.className || result.student?.className || result.student?.class || 'Class').trim();
+    const safeFilePart = value => value.replace(/[\\/:*?"<>|]/g, '-').replace(/\\s+/g, ' ').trim();
+    pdf.save(`${safeFilePart(studentName)} - ${safeFilePart(className)}.pdf`);
+    toast('Result PDF downloaded.', 'ok');
   } catch (e) {
     console.error(e);
     toast('Could not create the PDF. Try again or use Print > Save as PDF.', 'err');
