@@ -206,6 +206,7 @@ function route(action, p) {
     case 'getClasses':          return getClasses(p.token);
     case 'getSubjectsForClass': return subjectsForClass(p.className);
     case 'getStudents':         return getStudents(p.className, p.token);
+    case 'adminRenameStudent': return adminRenameStudent(p, p.token);
     case 'addStudent':          return addStudent(p, p.token);
     case 'addStudentsBulk':     return addStudentsBulk(p, p.token);
     case 'deleteStudent':       return deleteStudent(p.student_id, p.token);
@@ -1096,6 +1097,38 @@ function addStudent(p, token) {
   getSheet('Students').appendRow([id, name, className, true]);
   logAudit(user.email, 'addStudent', { id: id, name: name, class: className });
   return { student_id: id, name: name, class: className };
+}
+
+
+function adminRenameStudent(p, token) {
+  const admin = requireRole(token, ['admin']);
+  const studentId = String(p.student_id || p.studentId || '').trim();
+  const className = String(p.className || p.class || '').trim();
+  const newName = String(p.name || '').replace(/\\s+/g, ' ').trim();
+  if (!studentId || !className || !newName) throw new Error('Student ID, class and new name are required.');
+  if (CLASSES.indexOf(className) === -1) throw new Error('Unknown class.');
+  if (newName.length > 120) throw new Error('Student name is too long (maximum 120 characters).');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const found = portalFindStudent_(className, studentId);
+    if (!found) throw new Error('Student was not found in the selected class.');
+    const oldName = String(found.name || '');
+    if (oldName === newName) return { success: true, student_id: studentId, class: className, oldName: oldName, name: newName, unchanged: true };
+    const classSheet = getSheet(className);
+    classSheet.getRange(found.row, 2).setValue(newName);
+    const studentsSheet = getSheet('Students');
+    const data = studentsSheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === studentId && String(data[i][2]) === className) {
+        studentsSheet.getRange(i + 1, 2).setValue(newName);
+      }
+    }
+    logAudit(admin.email, 'adminRenameStudent', { studentId: studentId, className: className, oldName: oldName, newName: newName });
+    return { success: true, student_id: studentId, class: className, oldName: oldName, name: newName };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function addStudentsBulk(p, token) {
