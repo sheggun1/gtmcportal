@@ -1812,6 +1812,14 @@ async function renderAdmin() {
 
   const classes = await loadClasses();
   window.__gtmcClasses = classes;
+  const pubClass=q('pubClass'),pubTerm=q('pubTerm'),pubYear=q('pubYear');
+  if(pubClass&&!pubClass.dataset.savedReportsBound){
+    pubClass.dataset.savedReportsBound='1';
+    pubClass.addEventListener('change',loadGeneratedPreviewStudents);
+    pubTerm.addEventListener('change',loadGeneratedPreviewStudents);
+    pubYear.addEventListener('change',loadGeneratedPreviewStudents);
+    pubYear.addEventListener('blur',loadGeneratedPreviewStudents);
+  }
   ['snClass','seClass','tClass','tClassTeacherClass','pubClass','remClass','trClass','linkClass','dmnClass','dbClass','pdfClass','perfClass','brClass','assPubClass'].forEach(id => {
     const el = q(id); if (el) {
       const old = el.value;
@@ -2334,16 +2342,24 @@ async function generateClassReports() {
 }
 async function loadGeneratedPreviewStudents(){
   const select=q('generatedPreviewStudent');if(!select)return;
-  const arms=selectedPublicationArms();
-  select.innerHTML='<option value="">Loading students…</option>';
+  const arms=selectedPublicationArms(),term=q('pubTerm').value,year=q('pubYear').value.trim();
+  select.innerHTML='<option value="">Checking saved reports…</option>';
+  q('adminGeneratedPreviewBox').innerHTML='<div class="empty">Select a saved report to preview.</div>';
+  if(!arms.length||!term||!year){select.innerHTML='<option value="">Choose class, term and year</option>';return;}
   try{
-    let all=[];
+    let all=[],availableArms=0;
     for(const cls of arms){
-      const students=await api('getStudents',{className:cls});
-      students.forEach(s=>all.push({...s,class:cls}));
+      const batch=await api('adminGetGeneratedResultBatch',{className:cls,term,academicYear:year});
+      if(batch.available){
+        availableArms++;
+        const students=await api('getStudents',{className:cls});
+        const saved=new Set(batch.students.map(s=>String(s.studentId)));
+        students.filter(s=>saved.has(String(s.student_id))).forEach(s=>all.push({...s,class:cls}));
+      }
     }
-    select.innerHTML='<option value="">Select a student</option>'+all.map(s=>'<option value="'+esc(s.class+'::'+s.student_id)+'">'+esc(s.name)+' · '+esc(s.student_id)+' · '+esc(s.class)+'</option>').join('');
-  }catch(e){select.innerHTML='<option value="">Could not load students</option>';throw e;}
+    select.innerHTML=all.length?'<option value="">Select a saved report</option>'+all.map(s=>'<option value="'+esc(s.class+'::'+s.student_id)+'">'+esc(s.name)+' · '+esc(s.student_id)+' · '+esc(s.class)+'</option>').join(''):'<option value="">No saved reports for this selection</option>';
+    q('pubStatus').textContent=all.length?'Found '+all.length+' saved report cards across '+availableArms+' arm(s). You can preview or publish without regenerating.':'No completed saved report batch was found for this class, term and year. Generate reports first.';
+  }catch(e){select.innerHTML='<option value="">Could not load saved reports</option>';q('pubStatus').textContent='Could not check saved reports: '+e.message;}
 }
 async function previewGeneratedResult(){
   const term=q('pubTerm').value,year=q('pubYear').value.trim(),selection=q('generatedPreviewStudent').value;
