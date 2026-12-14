@@ -5924,12 +5924,17 @@ function gtmcCardHTML(r, withId) {
 }
 
 /* Parent / student on-screen report (same data, new layout) */
-renderParentReport = function (r) {
+renderParentReport = function (r, targetId) {
+  const target = q(targetId || 'pReportBox');
+  if (!target) {
+    console.error('Report display target was not found:', targetId || 'pReportBox');
+    throw new Error('The report preview area could not be found. Please refresh the page and try again.');
+  }
   const b = Number(r.debtTotal) || 0;
-  q('pReportBox').innerHTML =
+  target.innerHTML =
     (b > 0 ? `<div class="debt-banner"><span>⚠ Outstanding balance: <strong>₦${b.toLocaleString()}</strong> — kindly settle at the school bursary.</span></div>` : '') +
     gtmcCardHTML(r, true);
-  renderReportVerificationQr(q('pReportBox'));
+  renderReportVerificationQr(target);
 };
 
 /* ---------- 3. PDFs use the same design as the screen ---------- */
