@@ -281,6 +281,7 @@ function route(action, p) {
     case 'adminRejectResultChange': return adminRejectResultChange(p, p.token);
     case 'adminGetActiveResultSnapshot': return adminGetActiveResultSnapshot(p, p.token);
     case 'adminPreviewGeneratedResult': return adminPreviewGeneratedResult(p, p.token);
+    case 'adminGetGeneratedResultBatch': return adminGetGeneratedResultBatch(p, p.token);
     case 'adminIssueReportVerification': return adminIssueReportVerification_(p, p.token);
     case 'verifyReportCard':        return verifyReportCard_(p);
     case 'parentAskResultAI':       return parentAskResultAI(p, p.token);
@@ -591,6 +592,20 @@ function adminFinalizeResultSnapshotBatch(p,token) {
   }
   logAudit(admin.email,'adminFinalizeResultSnapshotBatch',{batchId:batchId,className:className,term:term,academicYear:academicYear,prepared:count,activated:activate,changeId:changeId});
   return {success:true,prepared:count,activated:activate};
+}
+function adminGetGeneratedResultBatch(p,token) {
+  requireRole(token,['admin']);
+  const className=String(p.className||'').trim(),term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim();
+  if(CLASSES.indexOf(className)<0||TERMS.indexOf(term)<0||!academicYear)throw new Error('Choose a valid class, term and academic year.');
+  const batches=gtmcWorkflowSheet_('ResultSnapshotBatches',GTMC_BATCH_HEADERS_).getDataRange().getValues();
+  let batch=null;
+  for(let i=batches.length-1;i>=1;i--){
+    const r=batches[i];
+    if(String(r[1])===className&&String(r[2])===term&&String(r[3])===academicYear&&['READY','ACTIVE'].indexOf(String(r[6]))>=0){batch={id:String(r[0]),status:String(r[6]),total:Number(r[4])||0,prepared:Number(r[5])||0,createdAt:r[7]};break;}
+  }
+  if(!batch)return {available:false,className:className,term:term,academicYear:academicYear,students:[]};
+  const students=gtmcSnapshotRows_().filter(r=>String(r.batch_id)===batch.id&&r.payload).map(r=>({studentId:String(r.student_id),className:className}));
+  return {available:true,batchId:batch.id,status:batch.status,total:batch.total,prepared:batch.prepared,createdAt:batch.createdAt,students:students};
 }
 function adminPreviewGeneratedResult(p,token) {
   requireRole(token,['admin']);
