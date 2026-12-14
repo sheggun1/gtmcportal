@@ -114,6 +114,9 @@ const META_SCHEMA = {
   ParentLinks: { headers: ['parent_email','student_id','class','relationship','active','created_at','created_by'] },
   ReportTemplate: { headers: ['key','value','updated_at','updated_by'] },
   ResultPublication: { headers: ['student_id','class','term','academic_year','published','published_at','published_by'] },
+  ResultSnapshots: { headers: ['batch_id','student_id','class','term','academic_year','payload','created_at','created_by'] },
+  ResultSnapshotBatches: { headers: ['batch_id','class','term','academic_year','total','prepared','status','created_at','created_by'] },
+  ResultChangeApprovals: { headers: ['change_id','student_id','student_name','class','subject','term','academic_year','assessment','previous_value','new_value','changed_by','changed_at','status','reviewed_by','reviewed_at','reason','applied_at'] },
   AssessmentPublication: { headers: ['class','term','academic_year','assessment','published','published_at','published_by'] },
   PrincipalRemarks: { headers: ['student_id','class','term','academic_year','remark','updated_at','updated_by'] },
   Affective:    { headers: ['student_id','class','term','academic_year',
@@ -270,6 +273,13 @@ function route(action, p) {
     case 'adminUnlinkWard':         return adminUnlinkWard(p, p.token);
     case 'parentGetWards':          return parentGetWards(p.token);
     case 'parentGetResult':         return parentGetResult(p, p.token);
+    case 'adminStartResultSnapshotBatch': return adminStartResultSnapshotBatch(p, p.token);
+    case 'adminPrepareResultSnapshotBatch': return adminPrepareResultSnapshotBatch(p, p.token);
+    case 'adminFinalizeResultSnapshotBatch': return adminFinalizeResultSnapshotBatch(p, p.token);
+    case 'adminGetPendingResultChanges': return adminGetPendingResultChanges(p, p.token);
+    case 'adminApplyResultChange': return adminApplyResultChange(p, p.token);
+    case 'adminRejectResultChange': return adminRejectResultChange(p, p.token);
+    case 'adminGetActiveResultSnapshot': return adminGetActiveResultSnapshot(p, p.token);
     case 'adminIssueReportVerification': return adminIssueReportVerification_(p, p.token);
     case 'verifyReportCard':        return verifyReportCard_(p);
     case 'parentAskResultAI':       return parentAskResultAI(p, p.token);
@@ -463,6 +473,171 @@ function getSheet(name) {
   if (!s) throw new Error('Missing tab: ' + name + ' — run setupSheets()');
   return s;
 }
+
+
+function gtmcWorkflowSheet_(name, headers) {
+  const ss = openSS();
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  ensureHeaders(sh, headers, null, name);
+  return sh;
+}
+const GTMC_SNAPSHOT_HEADERS_ = ['batch_id','student_id','class','term','academic_year','payload','created_at','created_by'];
+const GTMC_BATCH_HEADERS_ = ['batch_id','class','term','academic_year','total','prepared','status','created_at','created_by'];
+const GTMC_CHANGE_HEADERS_ = ['change_id','student_id','student_name','class','subject','term','academic_year','assessment','previous_value','new_value','changed_by','changed_at','status','reviewed_by','reviewed_at','reason','applied_at'];
+
+function gtmcBatchRows_() { return sheetToObjects(gtmcWorkflowSheet_('ResultSnapshotBatches', GTMC_BATCH_HEADERS_)); }
+function gtmcSnapshotRows_() { return sheetToObjects(gtmcWorkflowSheet_('ResultSnapshots', GTMC_SNAPSHOT_HEADERS_)); }
+function gtmcFindBatch_(batchId) {
+  const sh = gtmcWorkflowSheet_('ResultSnapshotBatches', GTMC_BATCH_HEADERS_);
+  const values = sh.getDataRange().getValues();
+  for (let i=1;i<values.length;i++) if (String(values[i][0])===String(batchId)) return {sheet:sh,row:i+1,values:values[i]};
+  return null;
+}
+function gtmcActiveBatch_(className,term,academicYear) {
+  const rows=gtmcBatchRows_().filter(r=>String(r.class)===String(className)&&String(r.term)===String(term)&&String(r.academic_year)===String(academicYear)&&String(r.status)==='ACTIVE');
+  rows.sort((a,b)=>new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime());
+  return rows[0]||null;
+}
+function gtmcGetActiveResultSnapshot_(studentId,className,term,academicYear) {
+  const batch=gtmcActiveBatch_(className,term,academicYear);
+  if(!batch)return null;
+  const hit=gtmcSnapshotRows_().find(r=>String(r.batch_id)===String(batch.batch_id)&&String(r.student_id)===String(studentId));
+  if(!hit||!hit.payload)return null;
+  try{return JSON.parse(String(hit.payload));}catch(e){return null;}
+}
+function gtmcActivateReadySnapshotBatch_(className,term,academicYear) {
+  const sh=gtmcWorkflowSheet_('ResultSnapshotBatches',GTMC_BATCH_HEADERS_);
+  const values=sh.getDataRange().getValues();
+  let target=-1;
+  for(let i=1;i<values.length;i++){
+    if(String(values[i][1])===String(className)&&String(values[i][2])===String(term)&&String(values[i][3])===String(academicYear)&&String(values[i][6])==='READY')target=i+1;
+  }
+  if(target<0)return false;
+  for(let i=1;i<values.length;i++){
+    if(String(values[i][1])===String(className)&&String(values[i][2])===String(term)&&String(values[i][3])===String(academicYear)&&String(values[i][6])==='ACTIVE')sh.getRange(i+1,7).setValue('ARCHIVED');
+  }
+  sh.getRange(target,7).setValue('ACTIVE');
+  return true;
+}
+function gtmcQueueResultChange_(x) {
+  const sh=gtmcWorkflowSheet_('ResultChangeApprovals',GTMC_CHANGE_HEADERS_);
+  const data=sh.getDataRange().getValues();
+  for(let i=1;i<data.length;i++){
+    const r=data[i];
+    if(String(r[1])===String(x.studentId)&&String(r[3])===String(x.className)&&String(r[4])===String(x.subject)&&String(r[5])===String(x.term)&&String(r[6])===String(x.academicYear)&&String(r[7])===String(x.assessment)&&String(r[12])==='PENDING'){
+      sh.getRange(i+1,10,1,3).setValues([[x.newValue,x.changedBy,new Date()]]);
+      return {changeId:String(r[0])};
+    }
+  }
+  const id=Utilities.getUuid();
+  const student=portalFindStudent_(x.className,x.studentId);
+  sh.appendRow([id,x.studentId,student?student.name:'',x.className,x.subject,x.term,x.academicYear,x.assessment,x.previousValue,x.newValue,x.changedBy,new Date(),'PENDING','','','','']);
+  return {changeId:id};
+}
+function adminStartResultSnapshotBatch(p,token) {
+  const admin=requireRole(token,['admin']);
+  const className=String(p.className||'').trim(),term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim();
+  if(CLASSES.indexOf(className)<0||TERMS.indexOf(term)<0||!academicYear)throw new Error('Choose a valid class, term and academic year.');
+  const classSheet=getSheet(className),last=classSheet.getLastRow();
+  const total=last<4?0:classSheet.getRange(4,1,last-3,2).getValues().filter(r=>r[0]&&r[1]).length;
+  if(!total)throw new Error('No students found in this class.');
+  const id=Utilities.getUuid();
+  gtmcWorkflowSheet_('ResultSnapshotBatches',GTMC_BATCH_HEADERS_).appendRow([id,className,term,academicYear,total,0,'PREPARING',new Date(),admin.email]);
+  return {batchId:id,total:total,batchSize:5};
+}
+function adminPrepareResultSnapshotBatch(p,token) {
+  const admin=requireRole(token,['admin']);
+  const batchId=String(p.batchId||'').trim(),offset=Math.max(0,Number(p.offset)||0),limit=Math.min(5,Math.max(1,Number(p.limit)||5));
+  const batch=gtmcFindBatch_(batchId);
+  if(!batch||String(batch.values[6])!=='PREPARING')throw new Error('Snapshot preparation batch is not active.');
+  const className=String(batch.values[1]),term=String(batch.values[2]),academicYear=String(batch.values[3]);
+  const classSheet=getSheet(className),last=classSheet.getLastRow();
+  const students=last<4?[]:classSheet.getRange(4,1,last-3,2).getValues().filter(r=>r[0]&&r[1]).map(r=>({id:String(r[0]),name:String(r[1])}));
+  const snapshots=gtmcWorkflowSheet_('ResultSnapshots',GTMC_SNAPSHOT_HEADERS_);
+  let prepared=0;
+  students.slice(offset,offset+limit).forEach(st=>{
+    const payload=buildParentResultData_({className:className,studentId:st.id,term:term,academicYear:academicYear},token);
+    const data=snapshots.getDataRange().getValues();
+    for(let i=data.length-1;i>=1;i--)if(String(data[i][0])===batchId&&String(data[i][1])===st.id)snapshots.deleteRow(i+1);
+    snapshots.appendRow([batchId,st.id,className,term,academicYear,JSON.stringify(payload),new Date(),admin.email]);
+    prepared++;
+  });
+  const count=gtmcSnapshotRows_().filter(r=>String(r.batch_id)===batchId).length;
+  batch.sheet.getRange(batch.row,6).setValue(count);
+  return {batchId:batchId,prepared:count,total:students.length,nextOffset:Math.min(offset+limit,students.length),done:offset+limit>=students.length};
+}
+function adminFinalizeResultSnapshotBatch(p,token) {
+  const admin=requireRole(token,['admin']);
+  const batchId=String(p.batchId||'').trim(),activate=String(p.activate)==='true',changeId=String(p.changeId||'').trim();
+  const batch=gtmcFindBatch_(batchId);
+  if(!batch)throw new Error('Snapshot batch not found.');
+  const expected=Number(batch.values[4])||0;
+  const count=gtmcSnapshotRows_().filter(r=>String(r.batch_id)===batchId).length;
+  if(count!==expected)throw new Error('Report preparation is incomplete ('+count+' of '+expected+'). The existing published reports have not been replaced.');
+  const className=String(batch.values[1]),term=String(batch.values[2]),academicYear=String(batch.values[3]);
+  if(activate){
+    const sh=batch.sheet,rows=sh.getDataRange().getValues();
+    for(let i=1;i<rows.length;i++)if(String(rows[i][1])===className&&String(rows[i][2])===term&&String(rows[i][3])===academicYear&&String(rows[i][6])==='ACTIVE')sh.getRange(i+1,7).setValue('ARCHIVED');
+    sh.getRange(batch.row,7).setValue('ACTIVE');
+  }else batch.sheet.getRange(batch.row,7).setValue('READY');
+  if(changeId){
+    const changes=gtmcWorkflowSheet_('ResultChangeApprovals',GTMC_CHANGE_HEADERS_),rows=changes.getDataRange().getValues();
+    for(let i=1;i<rows.length;i++)if(String(rows[i][0])===changeId){
+      changes.getRange(i+1,13,1,4).setValues([['APPROVED',admin.email,new Date(),'Approved; refreshed class reports activated.']]);
+      break;
+    }
+  }
+  logAudit(admin.email,'adminFinalizeResultSnapshotBatch',{batchId:batchId,className:className,term:term,academicYear:academicYear,prepared:count,activated:activate,changeId:changeId});
+  return {success:true,prepared:count,activated:activate};
+}
+function adminGetActiveResultSnapshot(p,token) {
+  requireRole(token,['admin']);
+  const className=String(p.className||'').trim(),term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim();
+  const b=gtmcActiveBatch_(className,term,academicYear);
+  return {active:!!b,batchId:b?b.batch_id:'',createdAt:b?b.created_at:'',total:b?Number(b.total)||0:0};
+}
+function adminGetPendingResultChanges(p,token) {
+  requireRole(token,['admin']);
+  const rows=sheetToObjects(gtmcWorkflowSheet_('ResultChangeApprovals',GTMC_CHANGE_HEADERS_));
+  return rows.filter(r=>String(r.status)==='PENDING').map(r=>({
+    changeId:String(r.change_id),studentId:String(r.student_id),studentName:String(r.student_name),className:String(r.class),
+    subject:String(r.subject),term:String(r.term),academicYear:String(r.academic_year),assessment:String(r.assessment),
+    previousValue:r.previous_value,newValue:r.new_value,changedBy:String(r.changed_by),changedAt:r.changed_at,
+    applied:!!r.applied_at
+  })).reverse();
+}
+function adminApplyResultChange(p,token) {
+  const admin=requireRole(token,['admin']),changeId=String(p.changeId||'').trim();
+  const sh=gtmcWorkflowSheet_('ResultChangeApprovals',GTMC_CHANGE_HEADERS_),rows=sh.getDataRange().getValues();
+  let rowNum=-1,row=null;
+  for(let i=1;i<rows.length;i++)if(String(rows[i][0])===changeId){rowNum=i+1;row=rows[i];break;}
+  if(rowNum<0||String(row[12])!=='PENDING')throw new Error('Pending score change not found.');
+  if(row[16])return {success:true,alreadyApplied:true,className:String(row[3]),term:String(row[5]),academicYear:String(row[6])};
+  if(!gtmcActiveBatch_(String(row[3]),String(row[5]),String(row[6])))throw new Error('Prepare and save the current published class reports before approving this correction.');
+  const className=String(row[3]),subject=String(row[4]),term=String(row[5]),studentId=String(row[1]),field=String(row[7]);
+  const student=portalFindStudent_(className,studentId);
+  if(!student)throw new Error('Student no longer exists in this class.');
+  const cell=getSheet(className).getRange(student.row,3+columnOffset(className,subject,term,field));
+  const newValue=row[9]===''?'':Number(row[9]);
+  cell.setValue(newValue);
+  sh.getRange(rowNum,17).setValue(new Date());
+  logAudit(admin.email,'adminApplyResultChange',{changeId:changeId,studentId:studentId,className:className,subject:subject,term:term,assessment:field});
+  return {success:true,alreadyApplied:false,className:className,term:term,academicYear:String(row[6])};
+}
+function adminRejectResultChange(p,token) {
+  const admin=requireRole(token,['admin']),changeId=String(p.changeId||'').trim(),reason=String(p.reason||'').trim();
+  const sh=gtmcWorkflowSheet_('ResultChangeApprovals',GTMC_CHANGE_HEADERS_),rows=sh.getDataRange().getValues();
+  for(let i=1;i<rows.length;i++)if(String(rows[i][0])===changeId){
+    if(String(rows[i][12])!=='PENDING')throw new Error('This change has already been reviewed.');
+    if(rows[i][16])throw new Error('This change has already been applied and must be completed by rebuilding the reports.');
+    sh.getRange(i+1,13,1,5).setValues([['REJECTED',admin.email,new Date(),reason||'Rejected by administrator','']]);
+    logAudit(admin.email,'adminRejectResultChange',{changeId:changeId,reason:reason});
+    return {success:true};
+  }
+  throw new Error('Pending score change not found.');
+}
+
 
 function sheetToObjects(sheet) {
   const data = sheet.getDataRange().getValues();
@@ -1529,6 +1704,15 @@ function saveScore(p, token) {
   const col = 3 + columnOffset(className, subject, term, field);
   const scoreCell = sheet.getRange(rowIdx, col);
   const previousValue = scoreCell.getValue();
+  if (String(previousValue) !== String(value) && p.academicYear && portalIsPublished_(String(studentId), className, term, String(p.academicYear))) {
+    const pending = gtmcQueueResultChange_({
+      studentId: String(studentId), className: className, subject: subject, term: term,
+      academicYear: String(p.academicYear), assessment: field, previousValue: previousValue,
+      newValue: value, changedBy: user.email
+    });
+    logAudit(user.email, 'saveScorePendingApproval', { className: className, subject: subject, term: term, assessment: assessment, studentId: String(studentId), changeId: pending.changeId });
+    return { success: true, pendingApproval: true, changeId: pending.changeId, message: 'Score change submitted for administrator approval. The published result remains unchanged until approval.' };
+  }
   scoreCell.setValue(value);
   if (String(previousValue) !== String(value)) logAudit(user.email, 'saveScore', { className: className, subject: subject, term: term, assessment: assessment, studentId: String(studentId), previousValue: previousValue, newValue: value });
   return { success: true };
@@ -2959,6 +3143,7 @@ function adminPublishClass(p, token) {
   });
 
   newlyPublishedIds.forEach(function (sid) { createParentResultNotifications_(sid, className, term, academicYear, admin.email); });
+  const snapshotActivated = gtmcActivateReadySnapshotBatch_(className, term, academicYear);
   logAudit(admin.email, 'adminPublishClass', {
     className: className, term: term, academicYear: academicYear,
     created: created, updated: updated, already: already, total: students.length
@@ -2967,7 +3152,8 @@ function adminPublishClass(p, token) {
     success: true, className: className, term: term, academicYear: academicYear,
     total: students.length, created: created, updated: updated, already: already,
     alreadyListed: alreadyListed,
-    matchedRows: Object.keys(existing).length
+    matchedRows: Object.keys(existing).length,
+    reportsPrepared: snapshotActivated
   };
 }
 
@@ -3771,6 +3957,16 @@ function parentGetResult(p, token) {
   if (TERMS.indexOf(term) < 0) throw new Error('Invalid term.');
   throwIfStudentDebtor_(studentId, className, academicYear);
   if (!portalIsPublished_(studentId, className, term, academicYear)) throw new Error('This result has not been published yet.');
+  const saved = gtmcGetActiveResultSnapshot_(studentId, className, term, academicYear);
+  if (saved) return saved;
+  return buildParentResultData_(p, token);
+}
+
+function buildParentResultData_(p, token) {
+  const className = String(p.className || '').trim();
+  const studentId = String(p.studentId || '').trim();
+  const term = String(p.term || '').trim();
+  const academicYear = String(p.academicYear || '').trim();
   const student = portalFindStudent_(className, studentId);
   if (!student) throw new Error('Student not found.');
   const sh = getSheet(className);
