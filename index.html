@@ -1432,6 +1432,13 @@ async function renderAdmin() {
         <div id="pubStatus" class="portal-note">Choose class, term and year.</div>
       </div>
       <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div><h2>Score Changes Awaiting Approval</h2><p class="sub">Changes to published scores remain hidden from parents until approved. Approval refreshes every saved report in the affected class so averages and positions stay consistent.</p></div>
+          <button class="blue" onclick="loadPendingResultChanges()">Refresh</button>
+        </div>
+        <div id="resultChangeApprovalsBox"><div class="empty">Loading pending score changes…</div></div>
+      </div>
+      <div class="card">
         <h2>Publish Individual Assessment</h2>
         <p class="sub">Publish or withdraw T1, T2, T3 or Exam independently. Parents will only see assessments published here.</p>
         <div class="grid cols-4">
@@ -1777,7 +1784,7 @@ async function renderAdmin() {
   assignNavOnload('teacherRemarks', 'loadTeacherRemarksTab');
   assignNavOnload('calendar', 'loadSchoolCalendar');
   assignNavOnload('template', 'loadTemplate');
-  assignNavOnload('publish', 'loadAllPublicationRecords');
+  assignNavOnload('publish', 'loadPublishDashboard');
   assignNavOnload('parents', 'loadParentAccounts');
   assignNavOnload('debtors', 'loadDebtsForClass');
   assignNavOnload('announcements', 'loadAnnouncementsAdmin');
@@ -2254,18 +2261,74 @@ async function saveDomainRating(sel, className, term, year) {
   } catch (e) { sel.style.background = '#fef2f2'; toast(e.message, 'err'); }
 }
 
+async function prepareResultSnapshots(className, term, year, activate, changeId) {
+  const batch = await api('adminStartResultSnapshotBatch', { className, term, academicYear: year });
+  let offset = 0;
+  while (offset < batch.total) {
+    const part = await api('adminPrepareResultSnapshotBatch', { batchId: batch.batchId, offset, limit: 5 });
+    offset = Number(part.nextOffset || offset + 5);
+    const status = q('pubStatus');
+    if (status) status.textContent = 'Preparing saved report cards: ' + part.prepared + ' of ' + part.total + '…';
+  }
+  return api('adminFinalizeResultSnapshotBatch', { batchId: batch.batchId, activate: !!activate, changeId: changeId || '' });
+}
+
 async function publishClass(publish) {
   const className = q('pubClass').value, term = q('pubTerm').value, year = q('pubYear').value.trim();
-  if (!confirm(`${publish ? 'Publish' : 'Unpublish'} ${className} / ${term} / ${year}?`)) return;
+  if (!className || !term || !year) { toast('Choose a class, term and academic year.', 'err'); return; }
+  if (!confirm(`${publish ? 'Prepare reports and publish' : 'Unpublish'} ${className} / ${term} / ${year}?`)) return;
+  const panel=q('main')?.querySelector('[data-panel="publish"]'),buttons=panel?panel.querySelectorAll('button'):[];
+  buttons.forEach(b=>b.disabled=true);
   try {
+    if (publish) {
+      q('pubStatus').textContent = 'Preparing saved report cards before publication…';
+      await prepareResultSnapshots(className, term, year, false, '');
+    }
     const r = publish
       ? await api('adminPublishClass', { className, term, academicYear: year })
       : await api('adminUnpublishClass', { className, term, academicYear: year });
     q('pubStatus').textContent = publish
-      ? `Published: ${r.created} new, ${r.updated} updated, ${r.already} already (of ${r.total}).`
+      ? `Published: ${r.created} new, ${r.updated} updated, ${r.already} already (of ${r.total}). Saved reports activated: ${r.reportsPrepared ? 'Yes' : 'No'}.`
       : `Unpublished: ${r.changed}.`;
-    toast(publish ? 'Published' : 'Unpublished', 'ok');
+    toast(publish ? 'Reports prepared and results published' : 'Results unpublished', 'ok');
   } catch (e) { q('pubStatus').textContent = 'Error: ' + e.message; toast(e.message, 'err'); }
+  finally { buttons.forEach(b=>b.disabled=false); }
+}
+
+async function loadPendingResultChanges() {
+  const box=q('resultChangeApprovalsBox'); if(!box)return;
+  box.innerHTML='<div class="empty">Loading pending score changes…</div>';
+  try {
+    const rows=await api('adminGetPendingResultChanges',{});
+    if(!rows.length){box.innerHTML='<div class="empty">There are no score changes awaiting approval.</div>';return;}
+    box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Subject</th><th>Assessment</th><th>Previous</th><th>Proposed</th><th>Changed by</th><th>Action</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><td><strong>'+esc(r.studentName||r.studentId)+'</strong><br><small>'+esc(r.studentId)+'</small></td><td>'+esc(r.className)+'</td><td>'+esc(r.subject)+'</td><td>'+esc(r.assessment)+' · '+esc(r.term)+'</td><td>'+esc(r.previousValue===''?'Blank':r.previousValue)+'</td><td><strong>'+esc(r.newValue===''?'Blank':r.newValue)+'</strong></td><td>'+esc(r.changedBy)+'<br><small>'+esc(r.changedAt||'')+'</small></td><td><button class="ok sm" onclick="approveResultChange(\''+esc(r.changeId)+'\')">'+(r.applied?'Resume approval':'Approve & refresh class')+'</button> <button class="danger sm" '+(r.applied?'disabled':'')+' onclick="rejectResultChange(\''+esc(r.changeId)+'\')">Reject</button></td></tr>').join('')+
+      '</tbody></table></div>';
+  } catch(e){box.innerHTML='<div class="empty">Could not load score changes: '+esc(e.message)+'</div>';}
+}
+async function approveResultChange(changeId) {
+  if(!confirm('Approve this score correction? The system will refresh saved reports for the entire affected class so positions and averages remain correct.'))return;
+  const box=q('resultChangeApprovalsBox');
+  try {
+    const pending=(await api('adminGetPendingResultChanges',{})).find(r=>String(r.changeId)===String(changeId));
+    if(!pending)throw new Error('This pending change is no longer available.');
+    const active=await api('adminGetActiveResultSnapshot',{className:pending.className,term:pending.term,academicYear:pending.academicYear});
+    if(!active.active){
+      if(box)box.innerHTML='<div class="empty">Saving the currently published reports before applying the correction…</div>';
+      await prepareResultSnapshots(pending.className,pending.term,pending.academicYear,true,'');
+    }
+    await api('adminApplyResultChange',{changeId});
+    if(box)box.innerHTML='<div class="empty">Score approved. Rebuilding the affected class reports…</div>';
+    await prepareResultSnapshots(pending.className,pending.term,pending.academicYear,true,changeId);
+    toast('Score approved and refreshed class reports are now active.','ok');
+    await loadPendingResultChanges();
+  }catch(e){toast('Approval not completed: '+e.message,'err');await loadPendingResultChanges();}
+}
+async function rejectResultChange(changeId) {
+  const reason=prompt('Reason for rejecting this score correction (optional):')||'';
+  if(!confirm('Reject this score correction? The published result will remain unchanged.'))return;
+  try{await api('adminRejectResultChange',{changeId,reason});toast('Score correction rejected. The published result remains unchanged.','ok');await loadPendingResultChanges();}
+  catch(e){toast(e.message,'err');}
 }
 
 async function loadRemarksList() {
@@ -5243,6 +5306,8 @@ function printActualScoreCompletionReport(){const box=q('scoreCompReportBox'),d=
 function printAssessmentSubmissionReport(){const box=q('assSubReportBox');if(!box||!box.innerHTML.trim())return toast('Load the report first.','err');const title='Assessment Submission Status';const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to print this report.','err');w.document.write('<html><head><title>'+title+'</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #bbb;padding:7px;text-align:left}h2{font-size:16px} .badge{font-weight:bold}</style></head><body><h1>'+title+'</h1><p>'+esc(q('assSubClassFilter')?.value||'All classes/arms')+' · '+esc(q('assSubTerm')?.value||'')+' · '+esc(q('assSubAssessment')?.value||'')+' · '+esc(q('assSubYear')?.value||'')+'</p>'+box.innerHTML+'</body></html>');w.document.close();w.focus();w.print();}
 
 
+
+function loadPublishDashboard(){loadAllPublicationRecords();loadPendingResultChanges();}
 
 function loadAllPublicationRecords() {
   const box = q('publicationRecordsBox');
