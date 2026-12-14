@@ -46,6 +46,7 @@ function gtmcFeatureActionMap_(action) {
     parentSubmitPaymentNotification:'parentPayments',
     parentGetPaymentNotifications:'parentPayments',
     staffGetPaymentNotifications:'staffPayments',
+    staffGetPaymentReceipt:'staffPayments',
     staffReplyPaymentNotification:'staffPayments',
     adminListUsers:'userManagement',adminCreateUser:'userManagement',
     adminUpdateUser:'userManagement',adminSetUserStatus:'userManagement',adminSetUserActive:'userManagement',
