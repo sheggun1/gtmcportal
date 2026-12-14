@@ -5792,10 +5792,54 @@ async function renderReportVerificationQr(root) {
     }
   }));
 }
+function gtmcFixReportHeaderLayout(root) {
+  if (!root) return;
+  const card = root.matches && root.matches('.rc') ? root : root.querySelector('.rc');
+  if (!card) return;
+  card.style.fontFamily = 'Arial, Helvetica, sans-serif';
+  const header = card.querySelector('.rc-head');
+  if (header) {
+    header.style.display = 'grid';
+    header.style.gridTemplateColumns = '76px minmax(0, 1fr) 76px';
+    header.style.columnGap = '8px';
+    header.style.alignItems = 'center';
+    header.style.width = '100%';
+    header.style.boxSizing = 'border-box';
+  }
+  const center = card.querySelector('.rc-ctr');
+  if (center) {
+    center.style.minWidth = '0';
+    center.style.width = '100%';
+    center.style.maxWidth = '100%';
+    center.style.textAlign = 'center';
+    center.style.overflow = 'visible';
+    center.style.boxSizing = 'border-box';
+  }
+  const heading = card.querySelector('.rc-name');
+  if (heading) {
+    Object.assign(heading.style, {
+      display: 'block', width: '100%', maxWidth: '100%', boxSizing: 'border-box',
+      fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '15px', fontWeight: '700',
+      letterSpacing: '0', lineHeight: '1.2', whiteSpace: 'normal',
+      wordBreak: 'normal', overflowWrap: 'anywhere', textAlign: 'center'
+    });
+  }
+  if (center) Array.from(center.children).forEach(el => {
+    el.style.maxWidth = '100%';
+    el.style.minWidth = '0';
+    el.style.boxSizing = 'border-box';
+    el.style.whiteSpace = 'normal';
+    el.style.overflowWrap = 'anywhere';
+    el.style.wordBreak = 'normal';
+    el.style.textAlign = 'center';
+    el.style.lineHeight = '1.25';
+  });
+}
 async function gtmcAddCardPage(doc, r, first) {
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-100000px;top:0;width:794px;min-width:794px;max-width:794px;background:#fff;z-index:-1;overflow:visible';
   host.innerHTML = gtmcCardHTML(r, false);
+  gtmcFixReportHeaderLayout(host);
   document.body.appendChild(host);
   try {
     // Wait for web fonts and report images before capturing the card.
@@ -5822,44 +5866,8 @@ async function gtmcAddCardPage(doc, r, first) {
       windowWidth: 900,
       imageTimeout: 15000,
       onclone: clonedDocument => {
-        if (clonedDocument.fonts && clonedDocument.fonts.ready) {
-          // html2canvas performs its own layout; force a consistent system font fallback.
-          const card = clonedDocument.querySelector('.rc');
-          if (card) {
-            card.style.fontFamily = 'Arial, Helvetica, sans-serif';
-            const header = card.querySelector('.rc-head');
-            if (header) {
-              header.style.display = 'grid';
-              header.style.gridTemplateColumns = '76px minmax(0, 1fr) 76px';
-              header.style.columnGap = '8px';
-              header.style.alignItems = 'center';
-              header.style.width = '100%';
-            }
-            const center = card.querySelector('.rc-ctr');
-            if (center) {
-              center.style.minWidth = '0';
-              center.style.width = '100%';
-              center.style.textAlign = 'center';
-              center.style.overflow = 'visible';
-            }
-            const heading = card.querySelector('.rc-name');
-            if (heading) {
-              heading.style.display = 'block';
-              heading.style.width = '100%';
-              heading.style.maxWidth = '100%';
-              heading.style.boxSizing = 'border-box';
-              heading.style.fontFamily = 'Arial, Helvetica, sans-serif';
-              heading.style.fontSize = '15px';
-              heading.style.fontWeight = '700';
-              heading.style.letterSpacing = '0';
-              heading.style.lineHeight = '1.2';
-              heading.style.whiteSpace = 'normal';
-              heading.style.wordBreak = 'normal';
-              heading.style.overflowWrap = 'break-word';
-              heading.style.textAlign = 'center';
-            }
-          }
-        }
+        // Apply the same deterministic heading layout in html2canvas's cloned document.
+        gtmcFixReportHeaderLayout(clonedDocument);
       }
     });
     if (!first) doc.addPage();
