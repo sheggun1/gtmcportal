@@ -4839,7 +4839,7 @@ function renderParentReport(r) {
       <td style="border:1px solid #999;padding:2px 4px;text-align:center;font-weight:700">${esc(g.grade)}</td>
       <td style="border:1px solid #999;padding:2px 4px;text-align:left;font-size:9px">${esc(g.remark || '')}</td></tr>`).join('');
 
-  const daysOpen    = (d.days_opened !== null && d.days_opened !== undefined && String(d.days_opened).trim() !== '') ? d.days_opened : (cal.days_school_opened || '—');
+  const daysOpen    = (cal && cal.days_school_opened !== null && cal.days_school_opened !== undefined && String(cal.days_school_opened).trim() !== '') ? cal.days_school_opened : '—';
   const daysPresent = r.daysPresent ?? d.days_present ?? '—';
   const daysAbsent  = (Number(daysOpen) && Number(daysPresent)) ? (Number(daysOpen) - Number(daysPresent)) : '—';
   const tRemark = r.teacherRemark || '';
@@ -5637,7 +5637,7 @@ function gtmcCardHTML(r, withId) {
     (t.showPsychomotor !== false ? dom('Psychomotor', PSYCHOMOTOR_ITEMS, r.psychomotor) : '');
 
   const sc = (t.gradeScale || []).slice().sort((a, b) => Number(b.min) - Number(a.min));
-  const opened = cal.days_school_opened || d.days_opened;
+  const opened = (cal && cal.days_school_opened !== null && cal.days_school_opened !== undefined && String(cal.days_school_opened).trim() !== '') ? cal.days_school_opened : null;
   const present = r.daysPresent ?? d.days_present;
   const absent = (Number(opened) && Number(present) >= 0 && present !== '' && present != null) ? Number(opened) - Number(present) : null;
 
