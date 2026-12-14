@@ -3111,6 +3111,10 @@ function adminPublishClass(p, token) {
   if (!className || !term || !academicYear) throw new Error('className, term and academicYear are required.');
   if (CLASSES.indexOf(className) < 0) throw new Error('Invalid class.');
   if (TERMS.indexOf(term) < 0) throw new Error('Invalid term.');
+  const readyRows = gtmcWorkflowSheet_('ResultSnapshotBatches', GTMC_BATCH_HEADERS_).getDataRange().getValues();
+  const hasReadyBatch = readyRows.slice(1).some(function (r) { return String(r[1]) === className && String(r[2]) === term && String(r[3]) === academicYear && String(r[6]) === 'READY'; });
+  const hasActiveBatch = !!gtmcActiveBatch_(className, term, academicYear);
+  if (!hasReadyBatch && !hasActiveBatch) throw new Error('Generate and save all report cards for this class before publishing results.');
 
   const classSheet = getSheet(className);
   const last = classSheet.getLastRow();
