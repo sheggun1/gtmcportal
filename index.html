@@ -6480,7 +6480,7 @@ function printSubjectEnrolmentReport() {
   window.__gtmcTermDisplayLabelsInstalled=true;
   var names={1:'First Term',2:'Second Term',3:'Third Term'};
   function displayText(value){
-    return String(value).replace(new RegExp('\\\\bterm\\\\s*([123])\\\\b','gi'),function(match,n){return names[n]||match;});
+    return String(value).replace(/\bterm\s*([123])\b/gi,function(match,n){return names[n]||match;});
   }
   function translateTextNode(node){
     if(!node||node.nodeType!==3)return;
