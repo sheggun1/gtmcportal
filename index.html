@@ -2723,13 +2723,18 @@ const _bulkCache = {};
 async function loadBulkForClass(className, term, academicYear) {
   const cacheKey = className + '|' + term + '|' + academicYear;
   if (_bulkCache[cacheKey]) return _bulkCache[cacheKey];
-  const [scores, domains, remarks, template] = await Promise.all([
+  const [scores, domains, remarks, template, calendarRows] = await Promise.all([
     api('getClassScores', { className, term }),
     api('getClassDomains', { className, term, academicYear }),
     api('getClassTeacherRemarks', { className, term, academicYear }),
-    api('adminGetReportTemplate')
+    api('adminGetReportTemplate'),
+    api('adminGetSchoolCalendar', { academicYear, term }).catch(() => [])
   ]);
-  const bundle = { scores, domains, remarks, template };
+  const calendar = (Array.isArray(calendarRows) ? calendarRows : []).find(row =>
+    String(row.academic_year || '') === String(academicYear) &&
+    String(row.term || '') === String(term)
+  ) || null;
+  const bundle = { scores, domains, remarks, template, calendar };
   _bulkCache[cacheKey] = bundle;
   return bundle;
 }
@@ -2870,7 +2875,9 @@ async function buildReportPayload(className, studentId, studentName, term, acade
     termAverageBenchmarks: termAverageBenchmarks,
     complete: completeTotals.length === subjectResults.length,
     domains: {
-      days_opened: dom.days ? dom.days.days_opened : null,
+      // The School Calendar is the shared source for Days Opened on every report card.
+      days_opened: bundle.calendar && bundle.calendar.days_school_opened !== '' && bundle.calendar.days_school_opened != null
+        ? bundle.calendar.days_school_opened : (dom.days ? dom.days.days_opened : null),
       days_present: dom.days ? dom.days.days_present : null,
       affective: dom.days ? dom.days.affective_letter : '',
       psychomotor: dom.days ? dom.days.psychomotor_letter : ''
@@ -2880,7 +2887,7 @@ async function buildReportPayload(className, studentId, studentName, term, acade
     psychomotor: dom.psychomotor || {},
     teacherRemark: (bundle.remarks || {})[studentId] || '',
     daysPresent: dom.days ? dom.days.days_present : null,
-    calendar: null,
+    calendar: bundle.calendar || {},
     debtTotal: 0,
     announcements: [],
     term1Average: termAverages.Term1,
