@@ -1813,7 +1813,16 @@ async function renderAdmin() {
   const classes = await loadClasses();
   window.__gtmcClasses = classes;
   ['snClass','seClass','tClass','tClassTeacherClass','pubClass','remClass','trClass','linkClass','dmnClass','dbClass','pdfClass','perfClass','brClass','assPubClass'].forEach(id => {
-    const el = q(id); if (el) { const old = el.value; el.innerHTML = '<option value="">Choose class</option>' + classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''); if (classes.includes(old)) el.value = old; else if (classes.length) el.value = classes[0]; }
+    const el = q(id); if (el) {
+      const old = el.value;
+      const armOptions = classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (id === 'pubClass') {
+        const groups = Array.from(new Set(classes.map(c => String(c).replace(/[A-D]$/, '')).filter(base => classes.filter(c => String(c).replace(/[A-D]$/, '') === base).length > 1)));
+        const generalOptions = groups.map(base => `<option value="GENERAL:${esc(base)}">${esc(base)} (All Arms)</option>`).join('');
+        el.innerHTML = '<option value="">Choose class</option>' + generalOptions + '<optgroup label="Individual Arms">' + armOptions + '</optgroup>';
+      } else el.innerHTML = '<option value="">Choose class</option>' + armOptions;
+      if (Array.from(el.options).some(o => o.value === old)) el.value = old; else if (classes.length) el.value = classes[0];
+    }
   });
   q('annClasses').innerHTML = classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
 
@@ -2284,16 +2293,40 @@ async function prepareResultSnapshots(className, term, year, activate, changeId)
   return api('adminFinalizeResultSnapshotBatch', { batchId: batch.batchId, activate: !!activate, changeId: changeId || '' });
 }
 
+function selectedPublicationArms() {
+  const selected=q('pubClass').value;
+  if(selected.indexOf('GENERAL:')===0){
+    const base=selected.slice(8);
+    return (window.__gtmcClasses||[]).filter(c=>String(c).replace(/[A-D]$/,'')===base);
+  }
+  return selected?[selected]:[];
+}
+async function prepareResultSnapshots(className, term, year, activate, changeId) {
+  const batch = await api('adminStartResultSnapshotBatch', { className, term, academicYear: year });
+  let offset = 0;
+  while (offset < batch.total) {
+    const part = await api('adminPrepareResultSnapshotBatch', { batchId: batch.batchId, offset, limit: 5 });
+    offset = Number(part.nextOffset || offset + 5);
+    const status = q('pubStatus');
+    if (status) status.textContent = 'Preparing '+className+' reports: ' + part.prepared + ' of ' + part.total + '…';
+  }
+  return api('adminFinalizeResultSnapshotBatch', { batchId: batch.batchId, activate: !!activate, changeId: changeId || '' });
+}
 async function generateClassReports() {
-  const className=q('pubClass').value,term=q('pubTerm').value,year=q('pubYear').value.trim();
-  if(!className||!term||!year){toast('Choose a class, term and academic year.','err');return;}
-  if(!confirm('Generate and save report cards for '+className+' / '+term+' / '+year+'? This will NOT publish results to parents.'))return;
+  const selected=q('pubClass').value,arms=selectedPublicationArms(),term=q('pubTerm').value,year=q('pubYear').value.trim();
+  if(!arms.length||!term||!year){toast('Choose a class, term and academic year.','err');return;}
+  const label=selected.indexOf('GENERAL:')===0?selected.slice(8)+' (all arms)':selected;
+  if(!confirm('Generate and save report cards for '+label+' / '+term+' / '+year+'? This will NOT publish results to parents.'))return;
   const btn=Array.from(document.querySelectorAll('[data-panel="publish"] button')).find(x=>x.getAttribute('onclick')==='generateClassReports()');
   if(btn){btn.disabled=true;btn.textContent='Generating…';}
   try{
-    q('pubStatus').textContent='Preparing saved report cards…';
-    const result=await prepareResultSnapshots(className,term,year,false,'');
-    q('pubStatus').textContent='Generation complete: '+result.prepared+' report cards saved. Results are still unpublished.';
+    let total=0;
+    for(let i=0;i<arms.length;i++){
+      q('pubStatus').textContent='Generating '+arms[i]+' ('+(i+1)+' of '+arms.length+')…';
+      const result=await prepareResultSnapshots(arms[i],term,year,false,'');
+      total+=Number(result.prepared)||0;
+    }
+    q('pubStatus').textContent='Generation complete: '+total+' report cards saved across '+arms.length+' arm(s). Results are still unpublished.';
     toast('Report cards generated and saved. Parents cannot see them yet.','ok');
     await loadGeneratedPreviewStudents();
   }catch(e){q('pubStatus').textContent='Generation failed: '+e.message;toast(e.message,'err');}
@@ -2301,16 +2334,21 @@ async function generateClassReports() {
 }
 async function loadGeneratedPreviewStudents(){
   const select=q('generatedPreviewStudent');if(!select)return;
-  const cls=q('pubClass').value;
+  const arms=selectedPublicationArms();
   select.innerHTML='<option value="">Loading students…</option>';
   try{
-    const students=await api('getStudents',{className:cls});
-    select.innerHTML='<option value="">Select a student</option>'+students.map(s=>'<option value="'+esc(s.student_id)+'">'+esc(s.name)+' · '+esc(s.student_id)+'</option>').join('');
+    let all=[];
+    for(const cls of arms){
+      const students=await api('getStudents',{className:cls});
+      students.forEach(s=>all.push({...s,class:cls}));
+    }
+    select.innerHTML='<option value="">Select a student</option>'+all.map(s=>'<option value="'+esc(s.class+'::'+s.student_id)+'">'+esc(s.name)+' · '+esc(s.student_id)+' · '+esc(s.class)+'</option>').join('');
   }catch(e){select.innerHTML='<option value="">Could not load students</option>';throw e;}
 }
 async function previewGeneratedResult(){
-  const className=q('pubClass').value,term=q('pubTerm').value,year=q('pubYear').value.trim(),studentId=q('generatedPreviewStudent').value;
-  if(!className||!term||!year||!studentId){toast('Select a class, term, year and student.','err');return;}
+  const term=q('pubTerm').value,year=q('pubYear').value.trim(),selection=q('generatedPreviewStudent').value;
+  if(!term||!year||!selection){toast('Select a class, term, year and student.','err');return;}
+  const split=selection.indexOf('::'),className=selection.slice(0,split),studentId=selection.slice(split+2);
   const box=q('adminGeneratedPreviewBox');box.innerHTML='<div class="empty">Loading saved report card…</div>';
   try{
     const report=await api('adminPreviewGeneratedResult',{className,term,academicYear:year,studentId});
@@ -2319,16 +2357,24 @@ async function previewGeneratedResult(){
   }catch(e){box.innerHTML='<div class="portal-note">'+esc(e.message)+'</div>';toast(e.message,'err');}
 }
 async function publishClass(publish) {
-  const className=q('pubClass').value,term=q('pubTerm').value,year=q('pubYear').value.trim();
-  if(!className||!term||!year){toast('Choose a class, term and academic year.','err');return;}
-  if(!confirm((publish?'Publish':'Unpublish')+' results for '+className+' / '+term+' / '+year+'?'))return;
+  const selected=q('pubClass').value,arms=selectedPublicationArms(),term=q('pubTerm').value,year=q('pubYear').value.trim();
+  if(!arms.length||!term||!year){toast('Choose a class, term and academic year.','err');return;}
+  const label=selected.indexOf('GENERAL:')===0?selected.slice(8)+' (all arms)':selected;
+  if(!confirm((publish?'Publish':'Unpublish')+' results for '+label+' / '+term+' / '+year+'?'))return;
   const buttons=Array.from(document.querySelectorAll('[data-panel="publish"] button'));
   buttons.forEach(b=>b.disabled=true);
   try{
-    const r=publish?await api('adminPublishClass',{className,term,academicYear:year}):await api('adminUnpublishClass',{className,term,academicYear:year});
+    const results=[];
+    for(let i=0;i<arms.length;i++){
+      q('pubStatus').textContent=(publish?'Publishing ':'Unpublishing ')+arms[i]+' ('+(i+1)+' of '+arms.length+')…';
+      results.push(publish
+        ? await api('adminPublishClass',{className:arms[i],term,academicYear:year})
+        : await api('adminUnpublishClass',{className:arms[i],term,academicYear:year}));
+    }
+    const sum=key=>results.reduce((n,r)=>n+(Number(r[key])||0),0);
     q('pubStatus').textContent=publish
-      ? 'Published: '+r.created+' new, '+r.updated+' updated, '+r.already+' already (of '+r.total+'). Saved reports activated: '+(r.reportsPrepared?'Yes':'No')+'.'
-      : 'Unpublished: '+r.changed+'.';
+      ? 'Published '+label+': '+sum('created')+' new, '+sum('updated')+' updated, '+sum('already')+' already (of '+sum('total')+').'
+      : 'Unpublished '+label+': '+sum('changed')+' records.';
     toast(publish?'Results published to parents.':'Results unpublished.','ok');
   }catch(e){q('pubStatus').textContent='Error: '+e.message;toast(e.message,'err');}
   finally{buttons.forEach(b=>b.disabled=false);}
