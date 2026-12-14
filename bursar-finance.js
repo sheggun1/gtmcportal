@@ -27,6 +27,15 @@ function add(){
  window.gtmcBursarReversePayment=async function(id){var reason=prompt('Enter the reason for reversing this payment:');if(reason===null)return;if(!reason.trim())return toast('A reversal reason is required.','err');if(!confirm('Reverse this posted payment? The receipt will be marked reversed.'))return;try{await api('adminReverseFeePayment',{paymentId:id,reason:reason.trim()});toast('Payment reversed.','ok');await gtmcBursarStatement();await gtmcBursarOverview();}catch(e){toast(e.message,'err');}};
  loadClasses().then(async cs=>{const list=(cs||[]).map(x=>typeof x==='string'?x:x.class||x.className).filter(Boolean);const feeClasses=Array.from(new Set(list.map(feeClassKey))).sort();$('bfClass').innerHTML=feeClasses.map(c=>'<option>'+h(c)+'</option>').join('');['bfStudentClass','bfChargeClass'].forEach(id=>$(id).innerHTML=list.map(c=>'<option>'+h(c)+'</option>').join(''));await students('bfStudentClass','bfStudent');await students('bfChargeClass','bfChargeStudent');$('bfStudentClass').onchange=()=>students('bfStudentClass','bfStudent');$('bfChargeClass').onchange=()=>students('bfChargeClass','bfChargeStudent');gtmcBursarOverview();}).catch(e=>toast(e.message,'err'));
 }
+const oldSetNav=window.setNav;
+if(typeof oldSetNav==='function')window.setNav=function(tabId){
+ const result=oldSetNav.apply(this,arguments);
+ if(tabId==='bursarFinance'&&S&&S.user&&(hasRole('bursar')||hasRole('admin'))){
+  add();
+  Promise.resolve().then(function(){if(typeof window.gtmcBursarOverview==='function'&&$('bfOverview'))window.gtmcBursarOverview();});
+ }
+ return result;
+};
 const oldBoot=window.boot;
 if(typeof oldBoot==='function')window.boot=async function(){
  if(S&&S.user&&hasRole('bursar')&&!hasRole('admin')&&!hasRole('principal')&&!hasRole('vice_principal')&&!hasRole('vice_principal_admin')&&!hasRole('vice_principal_academic')){
