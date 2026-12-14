@@ -1669,15 +1669,16 @@ async function renderAdmin() {
         <h2>Generate Report Cards</h2>
         <div class="sub">Includes unpublished results. Each PDF page matches the on-screen report card.</div>
         <div class="grid cols-4">
-          <div><label>Class</label><select id="pdfClass"></select></div>
+          <div><label>Download group</label><select id="pdfScope"><option value="arm">Class / Arm</option><option value="general">General Class (all arms)</option><option value="all">All Students (school-wide)</option></select></div>
+          <div><label>Class / Arm</label><select id="pdfClass"></select></div>
           <div><label>Term</label><select id="pdfTerm"><option>Term1</option><option>Term2</option><option>Term3</option></select></div>
           <div><label>Academic Year</label><input id="pdfYear" value="2026/2027"></div>
         </div>
         <div class="row" style="margin-top:14px">
-          <button class="blue" onclick="exportClassPDF()">📄 Download class as one PDF</button>
+          <button class="blue" onclick="exportClassPDF()">📄 Download selected group as one PDF</button>
           <button class="sec" onclick="exportEachStudentPDF()">📄 Download each student as PDF</button>
         </div>
-        <div id="pdfStatus" class="portal-note">Choose class, term and year.</div>
+        <div id="pdfStatus" class="portal-note">Choose All Students, General Class or Class / Arm, then select the term and year.</div>
       </div>
     </div>
 
@@ -5655,8 +5656,14 @@ function gtmcCardHTML(r, withId) {
   const obtainedBelow = got < Number(r.overallMarksObtainedBenchmark);
   const obtainedValue = done.length ? (obtainedColor ? `<span class="${obtainedBelow ? 'rc-score-below' : 'rc-score-at-or-above'}" style="color:${obtainedBelow ? '#b91c1c' : '#0756a8'}!important;font-weight:900!important;-webkit-print-color-adjust:exact;print-color-adjust:exact">${got}</span>` : got) : '—';
   const sum = [['Marks<br>Obtainable', max || '—'], ['Marks<br>Obtained', obtainedValue], ['Average', colouredSummary(avg, r.overallAverageBenchmark)]];
-  if (r.positionArm && r.positionArm.position != null) sum.push(['Position in Class/Arm<br>' + esc(r.positionArm.armName || r.student.className), esc(r.positionArm.position) + ' of ' + esc(r.positionArm.outOf)]);
-  if (r.positionClass && r.positionClass.position != null) sum.push(['Position in General Class<br>' + esc(r.positionClass.baseName || 'Class'), esc(r.positionClass.position) + ' of ' + esc(r.positionClass.outOf)]);
+  const armRank = r.positionArm && r.positionArm.position != null
+    ? esc(r.positionArm.position) + ' of ' + esc(r.positionArm.outOf || r.armSize || '—')
+    : 'Not ranked';
+  const generalRank = r.positionClass && r.positionClass.position != null
+    ? esc(r.positionClass.position) + ' of ' + esc(r.positionClass.outOf || r.classSize || '—')
+    : 'Not ranked';
+  sum.push(['Position in Class/Arm<br>' + esc((r.positionArm && r.positionArm.armName) || r.student.className), armRank]);
+  sum.push(['Position in General Class<br>' + esc((r.positionClass && r.positionClass.baseName) || String(r.student.className || '').replace(/([A-Z])$/i, '') || 'Class'), generalRank]);
   if (size) sum.push(['No. in<br>Class', size]);
   if (r.term !== 'Term1') [
     ['Term 1', r.term1Average, 'Term1'],
@@ -5879,27 +5886,39 @@ async function gtmcAddCardPage(doc, r, first) {
 
 async function gtmcExport(each) {
   Object.keys(_bulkCache).forEach(k => delete _bulkCache[k]);
-  const className = q('pdfClass').value, term = q('pdfTerm').value, year = q('pdfYear').value.trim();
-  if (!className || !term || !year) return toast('Pick class/term/year', 'err');
+  const selectedClass = q('pdfClass').value, term = q('pdfTerm').value, year = q('pdfYear').value.trim();
+  const scope = q('pdfScope')?.value || 'arm';
+  if (!term || !year || (scope !== 'all' && !selectedClass)) return toast('Choose the download group, class, term and year.', 'err');
   if (!window.html2canvas || !window.jspdf) return toast('PDF tools did not load. Check your internet connection.', 'err');
   const status = q('pdfStatus');
-  status.textContent = 'Building…';
+  status.textContent = 'Preparing student list…';
   try {
-    const students = await api('getStudents', { className });
-    if (!students.length) { status.textContent = 'No students.'; return; }
-    const debtRows = await api('adminGetDebts', { className, academicYear: year });
-    const debtByStudent = {};
-    debtRows.forEach(d => { debtByStudent[d.studentId] = (debtByStudent[d.studentId] || 0) + (Number(d.amount) || 0); });
-    const eligibleStudents = students.filter(st => !(Number(debtByStudent[st.student_id]) > 0));
-    const debtorCount = students.length - eligibleStudents.length;
-    if (!eligibleStudents.length) { status.textContent = `No report cards generated. ${debtorCount} debtor(s) have outstanding balances.`; return; }
+    const availableClasses = Array.from(q('pdfClass').options).map(o => o.value).filter(Boolean);
+    let targetClasses = availableClasses;
+    if (scope === 'arm') targetClasses = [selectedClass];
+    if (scope === 'general') {
+      const base = String(selectedClass).replace(/([A-Z])$/i, '');
+      targetClasses = availableClasses.filter(c => String(c).replace(/([A-Z])$/i, '') === base);
+    }
+    if (!targetClasses.length) throw new Error('No classes were found for this download group.');
+    const groups = await Promise.all(targetClasses.map(async className => {
+      const students = await api('getStudents', { className });
+      if (!Array.isArray(students)) throw new Error('Could not load students in ' + className + '.');
+      const debtRows = await api('adminGetDebts', { className, academicYear: year });
+      const debtByStudent = {};
+      (Array.isArray(debtRows) ? debtRows : []).forEach(d => { debtByStudent[d.studentId] = (debtByStudent[d.studentId] || 0) + (Number(d.amount) || 0); });
+      return { className, students: students.filter(st => !(Number(debtByStudent[st.student_id]) > 0)), withheld: students.length - students.filter(st => !(Number(debtByStudent[st.student_id]) > 0)).length };
+    }));
+    const eligible = groups.flatMap(g => g.students.map(st => ({...st, __className:g.className})));
+    const debtorCount = groups.reduce((n,g)=>n+g.withheld,0);
+    if (!eligible.length) { status.textContent = 'No report cards generated. ' + debtorCount + ' debtor(s) have outstanding balances.'; return; }
     const { jsPDF } = window.jspdf;
     let doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
-    for (let i = 0; i < eligibleStudents.length; i++) {
-      const st = eligibleStudents[i];
-      status.textContent = `Building ${i + 1}/${eligibleStudents.length} — ${st.name}`;
+    for (let i = 0; i < eligible.length; i++) {
+      const st = eligible[i], className = st.__className;
+      status.textContent = 'Building ' + (i + 1) + '/' + eligible.length + ' — ' + st.name + ' (' + className + ')';
       const r = await buildReportPayload(className, st.student_id, st.name, term, year);
-      r.classSize = r.classSize || students.length;
+      r.classSize = r.classSize || groups.find(g=>g.className===className)?.students.length || 0;
       if (each) {
         doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
         await gtmcAddCardPage(doc, r, true);
@@ -5911,8 +5930,11 @@ async function gtmcExport(each) {
         await gtmcAddCardPage(doc, r, i === 0);
       }
     }
-    if (!each) doc.save(`${className}_${term}_${year.replace(/[^\w]/g, '_')}.pdf`);
-    status.textContent = (each ? `Done — ${eligibleStudents.length} files downloaded.` : `Done — ${eligibleStudents.length} student page(s).`) + (debtorCount ? ` ${debtorCount} debtor(s) withheld.` : '');
+    if (!each) {
+      const groupLabel = scope === 'all' ? 'All_Students' : scope === 'general' ? String(selectedClass).replace(/([A-Z])$/i, '') : selectedClass;
+      doc.save(`${groupLabel}_${term}_${year.replace(/[^\\w]/g, '_')}.pdf`);
+    }
+    status.textContent = (each ? 'Done — ' + eligible.length + ' files downloaded.' : 'Done — ' + eligible.length + ' student page(s).') + (debtorCount ? ' ' + debtorCount + ' debtor(s) withheld.' : '');
     toast('PDF saved', 'ok');
   } catch (e) { status.textContent = 'Error: ' + e.message; toast(e.message, 'err'); }
 }
