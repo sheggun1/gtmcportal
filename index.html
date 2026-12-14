@@ -5623,16 +5623,45 @@ async function renderReportVerificationQr(root) {
 }
 async function gtmcAddCardPage(doc, r, first) {
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  host.style.cssText = 'position:fixed;left:-100000px;top:0;width:794px;min-width:794px;max-width:794px;background:#fff;z-index:-1;overflow:visible';
   host.innerHTML = gtmcCardHTML(r, false);
   document.body.appendChild(host);
   try {
+    // Wait for web fonts and report images before capturing the card.
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
     await renderReportVerificationQr(host);
-    const c = await window.html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 900 });
+    const reportImages = Array.from(host.querySelectorAll('img'));
+    await Promise.all(reportImages.map(img => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      if (typeof img.decode === 'function') return img.decode().catch(() => {});
+      return new Promise(resolve => {
+        img.onload = resolve;
+        img.onerror = resolve;
+      });
+    }));
+    // Allow the browser one layout/paint cycle after fonts and images settle.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const c = await window.html2canvas(host, {
+      scale: 3,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
+      width: 794,
+      windowWidth: 900,
+      imageTimeout: 15000,
+      onclone: clonedDocument => {
+        if (clonedDocument.fonts && clonedDocument.fonts.ready) {
+          // html2canvas performs its own layout; force a consistent system font fallback.
+          const card = clonedDocument.querySelector('.rc');
+          if (card) card.style.fontFamily = 'Arial, Helvetica, sans-serif';
+        }
+      }
+    });
     if (!first) doc.addPage();
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 18;
     const k = Math.min((W - 2 * m) / c.width, (H - 2 * m) / c.height);
-    doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', (W - c.width * k) / 2, m, c.width * k, c.height * k, undefined, 'FAST');
+    doc.addImage(c.toDataURL('image/png'), 'PNG', (W - c.width * k) / 2, m, c.width * k, c.height * k, undefined, 'FAST');
   } finally { host.remove(); }
 }
 
