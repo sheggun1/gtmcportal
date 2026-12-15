@@ -53,7 +53,7 @@
     var user=verifyToken(token);
     if(!isTeacher_(user))throw new Error('This access check is for teacher accounts only.');
     var state=effective_(read_(),user.email);
-    return {closed:!!state.closed,message:'Teacher score entry is currently closed by the school administrator. You can still view student performance and existing records. Please contact the administrator if you need access.'};
+    return {closed:!!state.closed,message:'Inputting has been concluded and is locked for this term.'};
   }
   function admin_(token){return requireRole(token,['admin']);}
   function listTeachers_(){
