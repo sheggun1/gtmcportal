@@ -5670,17 +5670,28 @@ function adminGetPortalUsageReports_(p,token){
       if(!item.name)item.name=String(r[3]||'');if(!item.role)item.role=String(r[4]||'');
     }
   });
-  // Resolve each account's school class: parent accounts use linked ward classes,
-  // while staff/student accounts use their Users-sheet class assignment.
+  // Resolve classes using case-insensitive sheet headers. Some existing school
+  // workbooks have capitalised/space-padded headers, which sheetToObjects()
+  // intentionally preserves and would otherwise make every account appear unassigned.
   const classByEmail={};
-  sheetToObjects(getSheet('Users')).forEach(function(u){
-    const email=String(u.email||'').trim().toLowerCase();if(!email)return;
-    const assigned=String(u.class||u.class_teacher_class||'').trim();
+  function normalizedRows_(sheetName){
+    const values=getSheet(sheetName).getDataRange().getValues();
+    if(!values.length)return [];
+    const headers=values[0].map(function(h){return String(h||'').trim().toLowerCase().replace(/\\s+/g,'_');});
+    return values.slice(1).map(function(row){
+      const obj={};headers.forEach(function(key,index){if(key)obj[key]=row[index];});return obj;
+    });
+  }
+  normalizedRows_('Users').forEach(function(u){
+    const email=String(u.email||u.email_address||'').trim().toLowerCase();if(!email)return;
+    const roles=String(u.role||'').toLowerCase().split(',').map(function(v){return v.trim();});
+    const isTeacher=roles.some(function(role){return role==='teacher'||role==='class_teacher'||role==='subject_teacher'||role.indexOf('teacher')!==-1;});
+    const assigned=String((isTeacher?u.class_teacher_class:'')||u.class||u.class_teacher_class||'').trim();
     if(assigned)classByEmail[email]=[assigned];
   });
-  sheetToObjects(getSheet('ParentLinks')).forEach(function(link){
+  normalizedRows_('ParentLinks').forEach(function(link){
     if(String(link.active).toLowerCase()==='false'||link.active===false)return;
-    const email=String(link.parent_email||'').trim().toLowerCase(),cls=String(link.class||'').trim();
+    const email=String(link.parent_email||'').trim().toLowerCase(),cls=String(link.class||link.class_name||'').trim();
     if(!email||!cls)return;
     if(!classByEmail[email])classByEmail[email]=[];
     if(classByEmail[email].indexOf(cls)<0)classByEmail[email].push(cls);
