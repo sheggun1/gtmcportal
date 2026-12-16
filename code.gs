@@ -5670,7 +5670,26 @@ function adminGetPortalUsageReports_(p,token){
       if(!item.name)item.name=String(r[3]||'');if(!item.role)item.role=String(r[4]||'');
     }
   });
-  const loginList=Object.keys(accountMap).map(function(k){return accountMap[k];}).sort(function(a,b){return new Date(b.lastLogin).getTime()-new Date(a.lastLogin).getTime();});
+  // Resolve each account's school class: parent accounts use linked ward classes,
+  // while staff/student accounts use their Users-sheet class assignment.
+  const classByEmail={};
+  sheetToObjects(getSheet('Users')).forEach(function(u){
+    const email=String(u.email||'').trim().toLowerCase();if(!email)return;
+    const assigned=String(u.class||u.class_teacher_class||'').trim();
+    if(assigned)classByEmail[email]=[assigned];
+  });
+  sheetToObjects(getSheet('ParentLinks')).forEach(function(link){
+    if(String(link.active).toLowerCase()==='false'||link.active===false)return;
+    const email=String(link.parent_email||'').trim().toLowerCase(),cls=String(link.class||'').trim();
+    if(!email||!cls)return;
+    if(!classByEmail[email])classByEmail[email]=[];
+    if(classByEmail[email].indexOf(cls)<0)classByEmail[email].push(cls);
+  });
+  const loginList=Object.keys(accountMap).map(function(k){
+    const item=accountMap[k],classes=classByEmail[k]||[];
+    item.className=classes.length===1?classes[0]:(classes.length>1?'Multiple Classes':'Unassigned / Staff');
+    return item;
+  }).sort(function(a,b){return String(a.className).localeCompare(String(b.className),undefined,{numeric:true})||new Date(b.lastLogin).getTime()-new Date(a.lastLogin).getTime();});
   const audit=gtmcGetAuditHistory_({actionFilter:'resultPDFDownload'},1000);
   const downloads=audit.map(function(r){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
