@@ -1680,6 +1680,10 @@ async function renderAdmin() {
         <div id="portalAudienceSummary" class="grid cols-4" style="margin-top:14px"><div class="portal-note">Load records to view usage counts.</div></div>
       </div>
       <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center"><div><h2>Result Viewing Records</h2><p class="sub">Accounts that successfully opened a published result, including the student and term viewed.</p></div><span id="portalResultViewCount" class="portal-note">Load records to view result views.</span></div>
+        <div id="portalResultViewsBox"><div class="empty">Not loaded yet.</div></div>
+      </div>
+      <div class="card">
         <div class="row" style="justify-content:space-between"><div><h2>Result Download Records</h2><p class="sub">Students whose result PDF download was initiated through the Parent or Student Portal.</p></div><button class="sec sm" onclick="loadPortalUsageReports()">Refresh Lists</button></div>
         <div id="portalDownloadCount" class="portal-note">Load records to view result downloads.</div>
         <div id="portalDownloadsBox"><div class="empty">Not loaded yet.</div></div>
@@ -2972,6 +2976,10 @@ async function loadPortalUsageReports(){
       ab.innerHTML='<div class="grid cols-2" style="align-items:end;margin-bottom:12px"><div><label for="portalActivityClassFilter">View portal activity by class</label><select id="portalActivityClassFilter" onchange="renderPortalActivityClass()"><option value="All Classes"'+(activeActivityClass==='All Classes'?' selected':'')+'>All Classes</option>'+activityClasses.map(c=>'<option value="'+esc(c)+'"'+(c===activeActivityClass?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="portal-note" id="portalActivityClassCount">'+visibleActivities.length+' recorded action(s)'+(activeActivityClass==='All Classes'?' across all classes':' in '+esc(activeActivityClass))+'.</div></div>'+
         (visibleActivities.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Class</th><th>Role</th><th>Section</th><th>Clicked / Opened</th><th>Type</th></tr></thead><tbody>'+activityRows(visibleActivities)+'</tbody></table></div>':'<div class="empty">No portal click activity has been recorded for this class yet.</div>');
     }
+    const viewBox=q('portalResultViewsBox'),viewCount=q('portalResultViewCount');
+    if(viewCount)viewCount.textContent=resultViews.length+' recorded result views.';
+    if(viewBox)viewBox.innerHTML=resultViews.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th></tr></thead><tbody>'+
+      resultViews.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.name||r.viewedBy)+'<br><small>'+esc(r.viewedBy)+'</small></td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result views have been recorded yet. New successful result loads will appear here after the Apps Script update is deployed.</div>';
     db.innerHTML=downloads.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Downloaded By</th></tr></thead><tbody>'+
       downloads.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td>'+esc(r.downloadedBy)+' ('+esc(r.role)+')</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result PDF download events have been recorded yet.</div>';
     if(!logins.length){
