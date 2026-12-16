@@ -1804,7 +1804,7 @@ async function renderAdmin() {
   q('main').insertAdjacentHTML('beforeend', `
     <div class="panel" data-panel="resultComplaints">
       <div class="gtmc-module-hero" data-module="resultComplaints"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>PARENT SUPPORT</span><span class="gtmc-module-eyebrow-line"></span></div><h1>Result Error Complaints</h1><p>Review parent reports about published results and respond directly.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">ADMINISTRATION</span><span class="gtmc-module-aside-rule"></span><span class="gtmc-module-aside-caption">Review. Respond. Resolve.</span></div></div>
-      <div class="card"><div class="row" style="justify-content:space-between"><div><h2>Parent Result Complaints</h2><p class="sub">Only complaints submitted under Result Error are shown here.</p></div><div class="row"><select id="adminResultComplaintFilter" onchange="loadAdminResultComplaints()" style="max-width:180px"><option value="">All statuses</option><option value="open">Open</option><option value="resolved">Resolved</option></select><button class="sec sm" onclick="loadAdminResultComplaints()">Refresh</button></div></div><div id="adminResultComplaintsBox"><div class="empty">Loading complaints…</div></div></div>
+      <div class="card"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2>Complaint Management</h2><p class="sub">Filter complaints, select one record, review the details and reply without scrolling through a long list.</p></div><button class="sec sm" onclick="loadAdminResultComplaints()">Refresh Complaints</button></div><div id="adminResultComplaintSummary" class="grid cols-3" style="margin:14px 0"><div class="portal-note">Loading complaint summary…</div></div><div class="grid cols-3"><div><label>Filter by status</label><select id="adminResultComplaintFilter" onchange="renderAdminResultComplaints()"><option value="">All statuses</option><option value="open">Open / Under Review</option><option value="resolved">Resolved</option></select></div><div><label>Filter by class</label><select id="adminResultComplaintClassFilter" onchange="renderAdminResultComplaints()"><option value="">All classes</option></select></div><div><label>Select a complaint</label><select id="adminResultComplaintSelect" onchange="renderAdminResultComplaintDetail()"><option value="">Choose a complaint</option></select></div></div><div id="adminResultComplaintsBox" style="margin-top:16px"><div class="empty">Loading complaints…</div></div></div>
     </div>`);
   const navItems = [
     { title: 'Overview', tabs: [ { id: 'dashboard', label: 'Dashboard' } ] },
@@ -4016,18 +4016,50 @@ async function sendStaffMessage() {
   }
 }
 
+let adminResultComplaintRows = [];
+function renderAdminResultComplaints(){
+  const status=q('adminResultComplaintFilter')?.value||'';
+  const cls=q('adminResultComplaintClassFilter')?.value||'';
+  const list=adminResultComplaintRows.filter(r=>(!status||String(r.status||'').toLowerCase()===status)&&(!cls||String(r.class||'').trim()===cls));
+  const summary=q('adminResultComplaintSummary');
+  if(summary){
+    const open=adminResultComplaintRows.filter(r=>String(r.status||'').toLowerCase()!=='resolved').length;
+    const resolved=adminResultComplaintRows.length-open;
+    summary.innerHTML='<div class="portal-note"><strong style="display:block;font-size:22px">'+adminResultComplaintRows.length+'</strong>Total complaints</div><div class="portal-note"><strong style="display:block;font-size:22px;color:#b45309">'+open+'</strong>Awaiting attention</div><div class="portal-note"><strong style="display:block;font-size:22px;color:#15803d">'+resolved+'</strong>Resolved</div>';
+  }
+  const select=q('adminResultComplaintSelect');
+  if(!select)return;
+  const previous=select.value;
+  select.innerHTML='<option value="">Choose a complaint ('+list.length+')</option>'+list.map((r,i)=>{
+    const id=String(r.id||''),label=[r.parent_name||r.parent_email||'Parent',r.class||'Class not set',r.subject||'Result complaint',r.created_at||''].filter(Boolean).join(' · ');
+    return '<option value="'+esc(id)+'">'+esc(label)+'</option>';
+  }).join('');
+  if(list.some(r=>String(r.id||'')===previous))select.value=previous;
+  else if(list.length)select.selectedIndex=1;
+  renderAdminResultComplaintDetail();
+}
+function renderAdminResultComplaintDetail(){
+  const box=q('adminResultComplaintsBox'),id=q('adminResultComplaintSelect')?.value||'';
+  if(!box)return;
+  const r=adminResultComplaintRows.find(x=>String(x.id||'')===id);
+  if(!r){box.innerHTML='<div class="empty">Select a complaint from the dropdown above to review it.</div>';return;}
+  const safeId=String(r.id||'').replace(/[^a-zA-Z0-9_-]/g,'');
+  box.innerHTML='<div class="card" style="border:1px solid var(--line);box-shadow:none;margin:0"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2>'+esc(r.subject||'Result complaint')+'</h2><p class="sub">'+esc(r.parent_name||r.parent_email||'Parent')+' · '+esc(r.class||'')+' · '+esc(r.created_at||'')+'</p></div><span class="badge '+(String(r.status).toLowerCase()==='resolved'?'ok':'warn')+'">'+esc(r.status||'Open')+'</span></div><div class="grid cols-2"><p><strong>Parent account:</strong><br>'+esc(r.parent_email||'')+'</p><p><strong>Student ID:</strong><br>'+esc(r.student_id||'')+'</p></div><p><strong>Complaint details</strong></p><div class="portal-note" style="white-space:pre-wrap">'+esc(r.message||'')+'</div>'+(r.reply?'<div class="portal-note" style="margin-top:12px"><strong>Previous response:</strong><p style="white-space:pre-wrap">'+esc(r.reply)+'</p></div>':'')+'<div style="margin-top:14px"><label>Reply to parent</label><textarea id="adminResultComplaintReply_'+safeId+'" rows="3" maxlength="4500" placeholder="Write a response to the parent…">'+(r.reply?esc(r.reply):'')+'</textarea><div class="row" style="margin-top:8px;flex-wrap:wrap"><div style="min-width:180px"><label>Update status</label><select id="adminResultComplaintStatus_'+safeId+'"><option value="open" '+(String(r.status).toLowerCase()!=='resolved'?'selected':'')+'>Under review</option><option value="resolved" '+(String(r.status).toLowerCase()==='resolved'?'selected':'')+'>Resolved</option></select></div><button class="blue" onclick="adminReplyResultComplaint('+JSON.stringify(String(r.id||''))+')">Send Reply & Save</button></div></div></div>';
+}
 async function loadAdminResultComplaints(){
   const box=q('adminResultComplaintsBox');if(!box)return;
   box.innerHTML='<div class="empty">Loading result complaints…</div>';
   try{
-    const filter=q('adminResultComplaintFilter')?.value||'';
     const rows=await api('adminGetParentEnquiries',{category:'Result Error'});
-    const list=(Array.isArray(rows)?rows:[]).filter(r=>!filter||String(r.status||'').toLowerCase()===filter);
-    if(!list.length){box.innerHTML='<div class="empty">No result complaints found for this filter.</div>';return;}
-    box.innerHTML=list.map((r,i)=>{
-      const id=String(r.id||''),safeId=id.replace(/[^a-zA-Z0-9_-]/g,'');
-      return '<div class="card" style="border:1px solid var(--line);box-shadow:none"><div class="row" style="justify-content:space-between;align-items:center"><div><h2>'+esc(r.subject||'Result complaint')+'</h2><p class="sub">'+esc(r.parent_name||r.parent_email||'Parent')+' · '+esc(r.class||'')+' · '+esc(r.created_at||'')+'</p></div><span class="badge '+(String(r.status).toLowerCase()==='resolved'?'ok':'warn')+'">'+esc(r.status||'Open')+'</span></div><p><strong>Parent account:</strong> '+esc(r.parent_email||'')+'</p><p><strong>Student ID:</strong> '+esc(r.student_id||'')+'</p><p><strong>Complaint details:</strong></p><div class="portal-note" style="white-space:pre-wrap">'+esc(r.message||'')+'</div>'+(r.reply?'<div class="portal-note" style="margin-top:10px"><strong>Previous response:</strong><p>'+esc(r.reply)+'</p></div>':'')+'<div style="margin-top:12px"><label>Reply to parent</label><textarea id="adminResultComplaintReply_'+safeId+'" rows="3" maxlength="4500" placeholder="Write a response to the parent…">'+(r.reply?esc(r.reply):'')+'</textarea><div class="row" style="margin-top:8px"><select id="adminResultComplaintStatus_'+safeId+'" style="max-width:180px"><option value="open" '+(String(r.status).toLowerCase()==='open'?'selected':'')+'>Under review</option><option value="resolved" '+(String(r.status).toLowerCase()==='resolved'?'selected':'')+'>Resolved</option></select><button class="blue" onclick="adminReplyResultComplaint('+JSON.stringify(id)+')">Send Reply & Save</button></div></div></div>';
-    }).join('');
+    adminResultComplaintRows=Array.isArray(rows)?rows:[];
+    const classFilter=q('adminResultComplaintClassFilter');
+    if(classFilter){
+      const previous=classFilter.value;
+      const classes=Array.from(new Set(adminResultComplaintRows.map(r=>String(r.class||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b));
+      classFilter.innerHTML='<option value="">All classes</option>'+classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+      if(classes.includes(previous))classFilter.value=previous;
+    }
+    renderAdminResultComplaints();
   }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';toast(e.message,'err');}
 }
 async function adminReplyResultComplaint(id){
