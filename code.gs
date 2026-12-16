@@ -5687,9 +5687,18 @@ function adminGetPortalUsageReports_(p,token){
   });
   const loginList=Object.keys(accountMap).map(function(k){
     const item=accountMap[k],classes=classByEmail[k]||[];
-    item.className=classes.length===1?classes[0]:(classes.length>1?'Multiple Classes':'Unassigned / Staff');
+    const roleNames=String(item.role||'').toLowerCase().split(',').map(function(v){return v.trim();});
+    const isTeacher=roleNames.some(function(role){return role==='teacher'||role==='class_teacher'||role==='subject_teacher'||role.indexOf('teacher')!==-1;});
+    // All teacher accounts share one "Teachers" group; parent/student accounts
+    // are grouped under the actual class names (JSS1, JSS2, etc.).
+    item.className=isTeacher?'Teachers':(classes.length===1?classes[0]:(classes.length>1?'Multiple Classes':'Unassigned / Staff'));
     return item;
-  }).sort(function(a,b){return String(a.className).localeCompare(String(b.className),undefined,{numeric:true})||new Date(b.lastLogin).getTime()-new Date(a.lastLogin).getTime();});
+  }).sort(function(a,b){
+    const ac=String(a.className),bc=String(b.className);
+    if(ac==='Teachers'&&bc!=='Teachers')return 1;
+    if(bc==='Teachers'&&ac!=='Teachers')return -1;
+    return ac.localeCompare(bc,undefined,{numeric:true})||new Date(b.lastLogin).getTime()-new Date(a.lastLogin).getTime();
+  });
   const audit=gtmcGetAuditHistory_({actionFilter:'resultPDFDownload'},1000);
   const downloads=audit.map(function(r){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
