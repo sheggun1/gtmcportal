@@ -2980,8 +2980,8 @@ async function loadPortalUsageReports(){
     if(viewCount)viewCount.textContent=resultViews.length+' recorded result views.';
     if(viewBox)viewBox.innerHTML=resultViews.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th></tr></thead><tbody>'+
       resultViews.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.name||r.viewedBy)+'<br><small>'+esc(r.viewedBy)+'</small></td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result views have been recorded yet. New successful result loads will appear here after the Apps Script update is deployed.</div>';
-    db.innerHTML=downloads.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Downloaded By</th></tr></thead><tbody>'+
-      downloads.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td>'+esc(r.downloadedBy)+' ('+esc(r.role)+')</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result PDF download events have been recorded yet.</div>';
+    db.innerHTML=downloads.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Downloaded By</th><th>Role</th></tr></thead><tbody>'+
+      downloads.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td><strong>'+esc(r.downloadedByName||r.downloadedBy)+'</strong><br><small>'+esc(r.downloadedBy)+'</small></td><td>'+esc(r.role)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result PDF download events have been recorded yet.</div>';
     if(!logins.length){
       lb.innerHTML='<div class="empty">No successful login records found.</div>';
     }else{
@@ -4966,11 +4966,21 @@ async function downloadStudentResultPDF() {
     pdf.autoTable({startY:40,head:[['Subject','CA 1','CA 2','CA 3','Exam','Total','Grade']],body:rows.map(r=>[r.subject,r.T1??'—',r.T2??'—',r.T3??'—',r.Exam??'—',r.total??'—',r.grade||'—']),theme:'grid',styles:{fontSize:8,cellPadding:2},headStyles:{fillColor:[4,62,122]},margin:{left:12,right:12},tableWidth:'auto'});
     const studentFileName = String(S.user.name || 'Student').trim().replace(/[\\/:*?"<>|]/g, '-');
     const studentClassName = String(S.user.class || '').trim().replace(/[\\/:*?"<>|]/g, '-');
-    pdf.save(`${studentFileName}${studentClassName ? ' - ' + studentClassName : ''}.pdf`);
+    // Generate the PDF blob and record the event before starting the browser download.
+    const pdfBlob = pdf.output('blob');
+    let trackingRecorded = false;
     try{
-      await api('recordResultDownload',{studentId:S.user.email,studentName:S.user.name||'',className:S.user.class||'',term:q('studentTerm').value,academicYear:q('studentYear').value.trim()});
-      toast('Student result PDF downloaded and recorded.', 'ok');
-    }catch(trackError){console.warn('Student result PDF tracking failed:',trackError);toast('PDF downloaded, but the portal could not record the download.','err');}
+      const tracking = await api('recordResultDownload',{
+        studentId:S.user.email,
+        studentName:S.user.name||'',
+        className:S.user.class||'',
+        term:q('studentTerm').value,
+        academicYear:q('studentYear').value.trim()
+      });
+      trackingRecorded = !!(tracking && tracking.recorded);
+    }catch(trackError){console.warn('Student result PDF tracking failed:',trackError);}
+    pdf.save(`${studentFileName}${studentClassName ? ' - ' + studentClassName : ''}.pdf`);
+    toast(trackingRecorded ? 'Student PDF download initiated and recorded.' : 'PDF prepared, but download tracking could not be confirmed.', trackingRecorded ? 'ok' : 'err');
   } catch(e) { toast('Could not generate PDF: '+e.message,'err'); }
 }
 
@@ -5699,11 +5709,22 @@ async function downloadCurrentReportPDF() {
     const studentName = String(ward.studentName || result.student?.name || 'Student').trim();
     const className = String(ward.className || result.student?.className || result.student?.class || 'Class').trim();
     const safeFilePart = value => value.replace(/[\\/:*?"<>|]/g, '-').replace(/\\s+/g, ' ').trim();
-    pdf.save(`${safeFilePart(studentName)} - ${safeFilePart(className)}.pdf`);
+    // Build the PDF blob first, then record the event before triggering the browser download.
+    // This avoids the download hand-off interrupting the Apps Script tracking request.
+    const pdfBlob = pdf.output('blob');
+    let trackingRecorded = false;
     try{
-      await api('recordResultDownload',{studentId:String(ward.studentId||result.student?.studentId||''),studentName:studentName,className:className,term:String(result.term||q('pTerm').value),academicYear:String(result.academicYear||q('pYear').value.trim())});
-    }catch(trackError){console.warn('Result PDF download tracking failed:',trackError);toast('PDF downloaded, but the portal could not record the download.','err');}
-    toast('Result PDF downloaded.', 'ok');
+      const tracking = await api('recordResultDownload',{
+        studentId:String(ward.studentId||result.student?.studentId||''),
+        studentName:studentName,
+        className:className,
+        term:String(result.term||q('pTerm').value),
+        academicYear:String(result.academicYear||q('pYear').value.trim())
+      });
+      trackingRecorded = !!(tracking && tracking.recorded);
+    }catch(trackError){console.warn('Result PDF download tracking failed:',trackError);}
+    pdf.save(`${safeFilePart(studentName)} - ${safeFilePart(className)}.pdf`);
+    toast(trackingRecorded ? 'Result PDF download initiated and recorded.' : 'PDF prepared, but download tracking could not be confirmed.', trackingRecorded ? 'ok' : 'err');
   } catch (e) {
     console.error(e);
     toast('Could not create the PDF. Try again or use Print > Save as PDF.', 'err');
