@@ -171,7 +171,7 @@ function route(action, p) {
     if (hasRole_(sessionUser, 'parent') && [
       'recordPWAInstall','sessionActivity','me','parentGetWards','parentGetResult','parentAskResultAI','parentGetDebts',
       'parentGetAnnouncements','parentGetTestBreakdown','getDomainSettings',
-      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
+      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
     ].indexOf(action) === -1) {
       throw new Error('Permission denied for parent account.');
     }
@@ -236,6 +236,8 @@ function route(action, p) {
     case 'adminListBackups':    return adminListBackups(p, p.token);
     case 'adminListAcademicArchives': return adminListAcademicArchives(p, p.token);
     case 'adminGetAuditLogs':   return adminGetAuditLogs(p, p.token);
+    case 'adminGetPortalUsageReports': return adminGetPortalUsageReports_(p,p.token);
+    case 'recordResultDownload': return recordResultDownload_(p,p.token);
     case 'adminCreateAcademicArchive': return adminCreateAcademicArchive(p, p.token);
     case 'adminCreateRecoveryCopy': return adminCreateRecoveryCopy(p, p.token);
     case 'adminGetTeacherAccessControl': return adminGetTeacherAccessControl_(p, p.token);
@@ -5636,6 +5638,45 @@ function adminReplyParentEnquiry(p, token) {
     return { success: true, id: id, status: String(p.status || 'resolved') };
   }
   throw new Error('Parent enquiry not found.');
+}
+
+
+function recordResultDownload_(p,token){
+  const user=verifyToken(token),roles=roleList_(user);
+  const className=String(p.className||'').trim(),studentId=String(p.studentId||'').trim();
+  const term=String(p.term||'').trim(),academicYear=String(p.academicYear||'').trim();
+  if(!className||!studentId||!term||!academicYear||TERMS.indexOf(term)<0)throw new Error('Student, class, term and academic year are required.');
+  if(roles.indexOf('parent')>=0){
+    portalAssertLinkedParent_(user,className,studentId);
+  }else if(roles.indexOf('student')>=0){
+    if(String(user.class||'')!==className||String(user.email||'')!==studentId)throw new Error('You can only record a download for your own result.');
+  }else throw new Error('Only parent or student accounts can record result downloads.');
+  logAudit(user.email,'resultPDFDownload',{studentId:studentId,studentName:String(p.studentName||''),className:className,term:term,academicYear:academicYear,downloadedByRole:roles.join(',')});
+  return {recorded:true};
+}
+function adminGetPortalUsageReports_(p,token){
+  requireRole(token,['admin']);
+  const sessions=gtmcSessionRegistry_().getDataRange().getValues();
+  const accountMap={};
+  sessions.slice(1).forEach(function(r){
+    const email=String(r[2]||'').trim().toLowerCase();if(!email||!r[8])return;
+    const key=email;
+    if(!accountMap[key]||new Date(r[8]).getTime()<new Date(accountMap[key].firstLogin).getTime()){
+      accountMap[key]={email:email,name:String(r[3]||''),role:String(r[4]||''),firstLogin:r[8],lastLogin:r[8],loginCount:1};
+    }else{
+      const item=accountMap[key];item.loginCount++;
+      if(new Date(r[8]).getTime()<new Date(item.firstLogin).getTime())item.firstLogin=r[8];
+      if(new Date(r[8]).getTime()>new Date(item.lastLogin).getTime())item.lastLogin=r[8];
+      if(!item.name)item.name=String(r[3]||'');if(!item.role)item.role=String(r[4]||'');
+    }
+  });
+  const loginList=Object.keys(accountMap).map(function(k){return accountMap[k];}).sort(function(a,b){return new Date(b.lastLogin).getTime()-new Date(a.lastLogin).getTime();});
+  const audit=gtmcGetAuditHistory_({actionFilter:'resultPDFDownload'},1000);
+  const downloads=audit.map(function(r){
+    let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
+    return {timestamp:r.timestamp,downloadedBy:r.email||'',studentId:String(d.studentId||''),studentName:String(d.studentName||''),className:String(d.className||''),term:String(d.term||''),academicYear:String(d.academicYear||''),role:String(d.downloadedByRole||'')};
+  });
+  return {logins:loginList,downloads:downloads};
 }
 
 function adminGetAuditLogs(p, token) {
