@@ -171,7 +171,7 @@ function route(action, p) {
     if (hasRole_(sessionUser, 'parent') && [
       'recordPWAInstall','sessionActivity','me','parentGetWards','parentGetResult','parentAskResultAI','parentGetDebts',
       'parentGetAnnouncements','parentGetTestBreakdown','getDomainSettings',
-      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
+      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
     ].indexOf(action) === -1) {
       throw new Error('Permission denied for parent account.');
     }
@@ -358,6 +358,8 @@ function route(action, p) {
     case 'adminGetFeeOverview': return adminGetFeeOverview(p, p.token);
     case 'adminGetFeeReceipt': return adminGetFeeReceipt(p, p.token);
     case 'parentGetFeeStatement': return parentGetFeeStatement(p, p.token);
+    case 'parentGetBusRouteOptions': return parentGetBusRouteOptions(p, p.token);
+    case 'parentSaveBusRoutes': return parentSaveBusRoutes(p, p.token);
 
     default: throw new Error('Unknown action: ' + action);
   }
@@ -5756,6 +5758,7 @@ function gtmcEnsureModuleSheets_() {
   const ss = openSS();
   const schemas = {
     FeeStructures: ['class','academic_year','term','category','amount','compulsory','active','updated_at','updated_by'],
+    BusRouteSelections: ['student_id','student_name','class','academic_year','term','long_route','short_route','updated_at','updated_by'],
     StudentCharges: ['charge_id','student_id','student_name','class','academic_year','term','category','amount','note','active','created_at','created_by'],
     FeePayments: ['payment_id','receipt_no','student_id','student_name','class','academic_year','term','amount','allocated_category','payment_method','reference','note','status','recorded_at','recorded_by','reversed_at','reversed_by','reversal_reason'],
     FeeReceipts: ['receipt_no','payment_id','student_id','student_name','class','academic_year','term','amount','allocated_category','payment_method','reference','issued_at','issued_by','status'],
@@ -5798,10 +5801,10 @@ function gtmcFeeClassKey_(value) {
 function gtmcNormalizeFeeCategory_(value) {
   const raw=String(value||'').trim();
   const key=raw.toLowerCase().replace(/\s+/g,' ');
-  const aliases={'school fees':'School Fees','boarding fees':'Boarding House Fees','boarding house fees':'Boarding House Fees','bus fees':'Bus Fees','other':'Other Fees','other fees':'Other Fees'};
+  const aliases={'school fees':'School Fees','boarding fees':'Boarding House Fees','boarding house fees':'Boarding House Fees','bus fees':'Bus Fees','long route bus fees':'Long Route Bus Fees','short route bus fees':'Short Route Bus Fees','other':'Other Fees','other fees':'Other Fees'};
   return aliases[key] || raw;
 }
-function gtmcCategories_() { return ['School Fees','Boarding House Fees','Bus Fees','Other Fees']; }
+function gtmcCategories_() { return ['School Fees','Boarding House Fees','Bus Fees','Long Route Bus Fees','Short Route Bus Fees','Other Fees']; }
 function gtmcActive_(r) { return r.active === '' || r.active === undefined || gtmcBool_(r.active); }
 function gtmcFinancialRows_(studentId, className, year, term) {
   const allStructures = sheetToObjects(getSheet('FeeStructures')).filter(function(r) {
@@ -5819,6 +5822,27 @@ function gtmcFinancialRows_(studentId, className, year, term) {
   const due = {};
   structures.forEach(function(r) { const category=gtmcNormalizeFeeCategory_(r.category); due[category] = (due[category] || 0) + Number(r.amount || 0); });
   charges.forEach(function(r) { const category=gtmcNormalizeFeeCategory_(r.category); due[category] = (due[category] || 0) + Number(r.amount || 0); });
+  const routeChoice = sheetToObjects(getSheet('BusRouteSelections')).find(function(r) {
+    return String(r.student_id)===studentId && String(r.class)===className &&
+      String(r.academic_year)===year && String(r.term)===term;
+  });
+  if (routeChoice) {
+    const selectedRouteCategories = [];
+    if (gtmcBool_(routeChoice.long_route)) selectedRouteCategories.push('Long Route Bus Fees');
+    if (gtmcBool_(routeChoice.short_route)) selectedRouteCategories.push('Short Route Bus Fees');
+    const routeStructures = sheetToObjects(getSheet('FeeStructures')).filter(function(r) {
+      return String(r.academic_year)===year && String(r.term)===term && gtmcActive_(r);
+    });
+    selectedRouteCategories.forEach(function(category) {
+      const feeClass=gtmcFeeClassKey_(className);
+      const matches=routeStructures.filter(function(r) {
+        return gtmcNormalizeFeeCategory_(r.category)===category &&
+          (String(r.class)===feeClass || String(r.class)===className);
+      });
+      const fee=matches.find(function(r){return String(r.class)===feeClass;})||matches[0];
+      if(fee) due[category]=(due[category]||0)+Number(fee.amount||0);
+    });
+  }
   const paid = {};
   payments.forEach(function(r) { const category=gtmcNormalizeFeeCategory_(r.allocated_category); paid[category] = (paid[category] || 0) + Number(r.amount || 0); });
   const categories = Array.from(new Set(Object.keys(due).concat(Object.keys(paid))));
@@ -5942,6 +5966,42 @@ function adminGetFeeReceipt(p, token) {
   gtmcRequireBursar_(token); gtmcEnsureModuleSheets_(); const no=String(p.receiptNo||'').trim(); if(!no) throw new Error('Receipt number required.');
   const r=sheetToObjects(getSheet('FeeReceipts')).find(function(x){return String(x.receipt_no)===no;}); if(!r) throw new Error('Receipt not found.'); return r;
 }
+
+function parentGetBusRouteOptions(p, token) {
+  const parent=requireRole(token,['parent']); gtmcEnsureModuleSheets_();
+  const sid=String(p.studentId||'').trim(),cn=String(p.className||'').trim(),year=String(p.academicYear||'').trim(),term=String(p.term||'').trim();
+  if(!sid||!cn)throw new Error('Student and class are required.');
+  gtmcValidatePeriod_(year,term);portalAssertLinkedParent_(parent,cn,sid);
+  const feeClass=gtmcFeeClassKey_(cn),structures=sheetToObjects(getSheet('FeeStructures')).filter(function(r){return String(r.academic_year)===year&&String(r.term)===term&&gtmcActive_(r);});
+  function amountFor(category){
+    const matches=structures.filter(function(r){return gtmcNormalizeFeeCategory_(r.category)===category&&(String(r.class)===feeClass||String(r.class)===cn);});
+    const fee=matches.find(function(r){return String(r.class)===feeClass;})||matches[0];
+    return fee?Number(fee.amount||0):0;
+  }
+  const saved=sheetToObjects(getSheet('BusRouteSelections')).find(function(r){return String(r.student_id)===sid&&String(r.class)===cn&&String(r.academic_year)===year&&String(r.term)===term;})||{};
+  return {longRoute:{label:'Long Route',amount:amountFor('Long Route Bus Fees'),selected:gtmcBool_(saved.long_route)},shortRoute:{label:'Short Route',amount:amountFor('Short Route Bus Fees'),selected:gtmcBool_(saved.short_route)}};
+}
+function parentSaveBusRoutes(p, token) {
+  const parent=requireRole(token,['parent']);gtmcEnsureModuleSheets_();
+  const sid=String(p.studentId||'').trim(),cn=String(p.className||'').trim(),year=String(p.academicYear||'').trim(),term=String(p.term||'').trim();
+  if(!sid||!cn)throw new Error('Student and class are required.');
+  gtmcValidatePeriod_(year,term);portalAssertLinkedParent_(parent,cn,sid);
+  const longRoute=gtmcBool_(p.longRoute),shortRoute=gtmcBool_(p.shortRoute),feeClass=gtmcFeeClassKey_(cn);
+  const structures=sheetToObjects(getSheet('FeeStructures')).filter(function(r){return String(r.academic_year)===year&&String(r.term)===term&&gtmcActive_(r);});
+  function configured(category){return structures.some(function(r){return gtmcNormalizeFeeCategory_(r.category)===category&&(String(r.class)===feeClass||String(r.class)===cn)&&Number(r.amount)>0;});}
+  if(longRoute&&!configured('Long Route Bus Fees'))throw new Error('The Long Route fee has not been configured for this class and term. Please contact the school.');
+  if(shortRoute&&!configured('Short Route Bus Fees'))throw new Error('The Short Route fee has not been configured for this class and term. Please contact the school.');
+  const payments=sheetToObjects(getSheet('FeePayments')).filter(function(r){return String(r.student_id)===sid&&String(r.class)===cn&&String(r.academic_year)===year&&String(r.term)===term&&String(r.status||'posted').toLowerCase()==='posted';});
+  if(!longRoute&&payments.some(function(r){return gtmcNormalizeFeeCategory_(r.allocated_category)==='Long Route Bus Fees'&&Number(r.amount)>0;}))throw new Error('The Long Route cannot be removed because a payment has already been recorded against it. Contact the bursary.');
+  if(!shortRoute&&payments.some(function(r){return gtmcNormalizeFeeCategory_(r.allocated_category)==='Short Route Bus Fees'&&Number(r.amount)>0;}))throw new Error('The Short Route cannot be removed because a payment has already been recorded against it. Contact the bursary.');
+  const student=gtmcStudent_(sid,cn),sh=getSheet('BusRouteSelections'),rows=sheetToObjects(sh);let row=-1;
+  for(let i=0;i<rows.length;i++)if(String(rows[i].student_id)===sid&&String(rows[i].class)===cn&&String(rows[i].academic_year)===year&&String(rows[i].term)===term){row=i+2;break;}
+  const values=[sid,student.name,cn,year,term,longRoute,shortRoute,new Date(),parent.email||parent.username||'parent'];
+  if(row>0)sh.getRange(row,1,1,values.length).setValues([values]);else sh.appendRow(values);
+  logAudit(parent.email||parent.username||'parent','parentSaveBusRoutes',{studentId:sid,className:cn,academicYear:year,term:term,longRoute:longRoute,shortRoute:shortRoute});
+  return {success:true,longRoute:longRoute,shortRoute:shortRoute};
+}
+
 function parentGetFeeStatement(p, token) {
   const parent=requireRole(token,['parent']); gtmcEnsureModuleSheets_(); const sid=String(p.studentId||'').trim(), cn=String(p.className||'').trim(), year=String(p.academicYear||'').trim(), term=String(p.term||'').trim();
   if(!sid||!cn) throw new Error('Student and class are required.'); gtmcValidatePeriod_(year,term); portalAssertLinkedParent_(parent,cn,sid);
