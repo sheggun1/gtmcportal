@@ -5871,6 +5871,10 @@ function gtmcCardHTML(r, withId) {
 
   const sc = (t.gradeScale || []).slice().sort((a, b) => Number(b.min) - Number(a.min));
   const opened = (cal && cal.days_school_opened !== null && cal.days_school_opened !== undefined && String(cal.days_school_opened).trim() !== '') ? cal.days_school_opened : null;
+  // Display-only schedule correction for the already-issued 2026/2027 Term 1 reports.
+  const schoolCloseDate = String(r.academicYear || '').trim() === '2026/2027' && r.term === 'Term1'
+    ? '11/12/2026'
+    : (cal ? cal.school_vacates : null);
   const present = r.daysPresent ?? d.days_present;
   const absent = (Number(opened) && Number(present) >= 0 && present !== '' && present != null) ? Number(opened) - Number(present) : null;
 
@@ -5961,7 +5965,7 @@ function gtmcCardHTML(r, withId) {
         <tr><td class="l" style="text-transform:none">No. of times present</td><td class="c">${f(present)}</td></tr>
         <tr><td class="l" style="text-transform:none">No. of times absent</td><td class="c">${f(absent)}</td></tr></tbody></table></div>` : ''}
       ${t.showTermDates !== false ? `<div><div class="rc-bar">Term Schedule</div><table class="rc-t"><tbody>
-        <tr><td class="l" style="text-transform:none">School close</td><td class="c">${esc(formatReportDate(cal.school_vacates))}</td></tr>
+        <tr><td class="l" style="text-transform:none">School close</td><td class="c">${esc(formatReportDate(schoolCloseDate))}</td></tr>
         <tr><td class="l" style="text-transform:none">Next term resumes</td><td class="c">${esc(formatReportDate(cal.next_term_begins))}</td></tr></tbody></table></div>` : ''}
       ${(sig || stamp) ? `<div class="rc-sig">${sig}${stamp}</div>` : ''}
     </div>
