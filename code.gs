@@ -5740,7 +5740,7 @@ function adminGetPortalUsageReports_(p,token){
   const activityAudit=gtmcGetAuditHistory_({actionFilter:'portalActivity'},1000);
   const activities=activityAudit.map(function(r){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
-    return {timestamp:r.timestamp,email:r.email||'',name:String(d.name||''),role:String(d.role||''),section:String(d.section||''),target:String(d.target||''),eventType:String(d.eventType||''),element:String(d.element||''),destination:String(d.destination||'')};
+    return {timestamp:r.timestamp,email:r.email||'',name:String(d.name||''),role:String(d.role||''),classNames:classByEmail[String(r.email||'').trim().toLowerCase()]||[],section:String(d.section||''),target:String(d.target||''),eventType:String(d.eventType||''),element:String(d.element||''),destination:String(d.destination||'')};
   });
   return {logins:loginList,downloads:downloads,activities:activities};
 }
