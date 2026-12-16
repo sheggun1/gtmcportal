@@ -4818,9 +4818,8 @@ async function renderParent() {
         <h2>My Child’s Fees</h2>
         <p class="sub">View the fee breakdown, payments and outstanding balance for your linked child only.</p>
         <div class="grid cols-3">
-          <div><label>Academic Year</label><input id="pFeeYear" value="2026/2027"></div>
-          <div><label>Term</label><select id="pFeeTerm"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
-          <div style="display:flex;align-items:flex-end"><button class="blue" onclick="parentLoadFees()">Load Fee Statement</button></div>
+          <div><label>Academic Year</label><input id="pFeeYear" value="2026/2027" onchange="parentLoadFees()" onkeydown="if(event.key==='Enter'){event.preventDefault();parentLoadFees();}"></div>
+          <div><label>Select Term</label><select id="pFeeTerm" onchange="parentLoadFees()"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
         </div>
       </div>
       <div id="pFeeStatementBox"><div class="empty">Choose a ward, academic year and term to view the fee statement.</div></div>
