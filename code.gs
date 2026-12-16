@@ -171,7 +171,7 @@ function route(action, p) {
     if (hasRole_(sessionUser, 'parent') && [
       'recordPWAInstall','sessionActivity','me','parentGetWards','parentGetResult','parentAskResultAI','parentGetDebts',
       'parentGetAnnouncements','parentGetTestBreakdown','getDomainSettings',
-      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
+      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','recordPortalActivity','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
     ].indexOf(action) === -1) {
       throw new Error('Permission denied for parent account.');
     }
@@ -238,6 +238,7 @@ function route(action, p) {
     case 'adminGetAuditLogs':   return adminGetAuditLogs(p, p.token);
     case 'adminGetPortalUsageReports': return adminGetPortalUsageReports_(p,p.token);
     case 'recordResultDownload': return recordResultDownload_(p,p.token);
+    case 'recordPortalActivity': return recordPortalActivity_(p,p.token);
     case 'adminCreateAcademicArchive': return adminCreateAcademicArchive(p, p.token);
     case 'adminCreateRecoveryCopy': return adminCreateRecoveryCopy(p, p.token);
     case 'adminGetTeacherAccessControl': return adminGetTeacherAccessControl_(p, p.token);
@@ -5654,6 +5655,26 @@ function recordResultDownload_(p,token){
   logAudit(user.email,'resultPDFDownload',{studentId:studentId,studentName:String(p.studentName||''),className:className,term:term,academicYear:academicYear,downloadedByRole:roles.join(',')});
   return {recorded:true};
 }
+function recordPortalActivity_(p,token){
+  const user=verifyToken(token);
+  const section=String(p.section||'').trim().slice(0,100);
+  const target=String(p.target||'').trim().slice(0,160);
+  const eventType=String(p.eventType||'click').trim().slice(0,30);
+  const element=String(p.element||'').trim().slice(0,30);
+  const destination=String(p.destination||'').trim().slice(0,240);
+  if(!target)return {recorded:false,reason:'No identifiable target'};
+  logAudit(user.email,'portalActivity',{
+    name:String(user.name||'').slice(0,120),
+    role:roleList_(user).join(','),
+    section:section||'Portal',
+    target:target,
+    eventType:eventType,
+    element:element,
+    destination:destination
+  });
+  return {recorded:true};
+}
+
 function adminGetPortalUsageReports_(p,token){
   requireRole(token,['admin']);
   const sessions=gtmcSessionRegistry_().getDataRange().getValues();
@@ -5715,7 +5736,12 @@ function adminGetPortalUsageReports_(p,token){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
     return {timestamp:r.timestamp,downloadedBy:r.email||'',studentId:String(d.studentId||''),studentName:String(d.studentName||''),className:String(d.className||''),term:String(d.term||''),academicYear:String(d.academicYear||''),role:String(d.downloadedByRole||'')};
   });
-  return {logins:loginList,downloads:downloads};
+  const activityAudit=gtmcGetAuditHistory_({actionFilter:'portalActivity'},1000);
+  const activities=activityAudit.map(function(r){
+    let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
+    return {timestamp:r.timestamp,email:r.email||'',name:String(d.name||''),role:String(d.role||''),section:String(d.section||''),target:String(d.target||''),eventType:String(d.eventType||''),element:String(d.element||''),destination:String(d.destination||'')};
+  });
+  return {logins:loginList,downloads:downloads,activities:activities};
 }
 
 function adminGetAuditLogs(p, token) {
