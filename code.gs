@@ -4015,8 +4015,18 @@ function parentGetResult(p, token) {
   throwIfStudentDebtor_(studentId, className, academicYear);
   if (!portalIsPublished_(studentId, className, term, academicYear)) throw new Error('This result has not been published yet.');
   const saved = gtmcGetActiveResultSnapshot_(studentId, className, term, academicYear);
-  if (saved) return saved;
-  return buildParentResultData_(p, token);
+  const result = saved || buildParentResultData_(p, token);
+  // Record each successful result load. This is separate from PDF downloads.
+  logAudit(parent.email, 'resultViewed', {
+    name: String(parent.name || '').slice(0,120),
+    role: 'parent',
+    studentId: studentId,
+    studentName: String(result.studentName || result.name || ''),
+    className: className,
+    term: term,
+    academicYear: academicYear
+  });
+  return result;
 }
 
 function buildParentResultData_(p, token) {
@@ -5737,12 +5747,17 @@ function adminGetPortalUsageReports_(p,token){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
     return {timestamp:r.timestamp,downloadedBy:r.email||'',studentId:String(d.studentId||''),studentName:String(d.studentName||''),className:String(d.className||''),term:String(d.term||''),academicYear:String(d.academicYear||''),role:String(d.downloadedByRole||'')};
   });
+  const viewAudit=gtmcGetAuditHistory_({actionFilter:'resultViewed'},1000);
+  const resultViews=viewAudit.map(function(r){
+    let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
+    return {timestamp:r.timestamp,viewedBy:r.email||'',name:String(d.name||''),role:String(d.role||''),studentId:String(d.studentId||''),studentName:String(d.studentName||''),className:String(d.className||''),term:String(d.term||''),academicYear:String(d.academicYear||'')};
+  });
   const activityAudit=gtmcGetAuditHistory_({actionFilter:'portalActivity'},1000);
   const activities=activityAudit.map(function(r){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
     return {timestamp:r.timestamp,email:r.email||'',name:String(d.name||''),role:String(d.role||''),classNames:classByEmail[String(r.email||'').trim().toLowerCase()]||[],section:String(d.section||''),target:String(d.target||''),eventType:String(d.eventType||''),element:String(d.element||''),destination:String(d.destination||'')};
   });
-  return {logins:loginList,downloads:downloads,activities:activities};
+  return {logins:loginList,downloads:downloads,activities:activities,resultViews:resultViews};
 }
 
 function adminGetAuditLogs(p, token) {
