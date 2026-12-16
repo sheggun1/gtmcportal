@@ -3017,9 +3017,21 @@ function renderResultViewClass(){
   const prior=q('portalResultViewClassFilter')?.value||'All Classes';
   const active=prior==='All Classes'||classes.includes(prior)?prior:'All Classes';
   const visible=active==='All Classes'?rows:rows.filter(r=>(String(r.className||'').trim()||'Unassigned / Staff')===active);
-  if(count)count.textContent=visible.length+' recorded result view(s)'+(active==='All Classes'?' across all classes':' in '+active)+'.';
-  box.innerHTML='<div class="grid cols-2" style="align-items:end;margin-bottom:12px"><div><label for="portalResultViewClassFilter">View result views by class</label><select id="portalResultViewClassFilter" onchange="renderResultViewClass()"><option value="All Classes"'+(active==='All Classes'?' selected':'')+'>All Classes</option>'+classes.map(c=>'<option value="'+esc(c)+'"'+(c===active?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="portal-note">'+visible.length+' result view record(s)</div></div>'+
-    (visible.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th></tr></thead><tbody>'+visible.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.name||r.viewedBy)+'<br><small>'+esc(r.viewedBy)+'</small></td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result views have been recorded for this selection.</div>');
+  const grouped={};
+  visible.forEach(r=>{
+    const student=String(r.studentName||'Unknown Student').trim()||'Unknown Student';
+    const id=String(r.studentId||'').trim();
+    const cls=String(r.className||'').trim()||'Unassigned / Staff';
+    const term=String(r.term||'').trim();
+    const year=String(r.academicYear||'').trim();
+    const key=[student,id,cls,term,year].join('||');
+    if(!grouped[key])grouped[key]={studentName:student,studentId:id,className:cls,term,academicYear:year,viewCount:0};
+    grouped[key].viewCount++;
+  });
+  const summary=Object.values(grouped).sort((a,b)=>a.studentName.localeCompare(b.studentName,undefined,{numeric:true,sensitivity:'base'}));
+  if(count)count.textContent=summary.length+' student result(s)'+(active==='All Classes'?' across all classes':' in '+active)+'.';
+  box.innerHTML='<div class="grid cols-2" style="align-items:end;margin-bottom:12px"><div><label for="portalResultViewClassFilter">View result views by class</label><select id="portalResultViewClassFilter" onchange="renderResultViewClass()"><option value="All Classes"'+(active==='All Classes'?' selected':'')+'>All Classes</option>'+classes.map(c=>'<option value="'+esc(c)+'"'+(c===active?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="portal-note">'+visible.length+' total view(s) from '+summary.length+' student result(s)</div></div>'+
+    (summary.length?'<div class="table-wrap"><table><thead><tr><th>Student Name</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Number of Times Viewed</th></tr></thead><tbody>'+summary.map(r=>'<tr><td><strong>'+esc(r.studentName)+'</strong></td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td><strong>'+esc(r.viewCount)+'</strong></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result views have been recorded for this selection.</div>');
 }
 function renderResultDownloadClass(){
   const box=q('portalDownloadsBox'),count=q('portalDownloadCount');
