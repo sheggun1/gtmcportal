@@ -4858,8 +4858,10 @@ async function downloadStudentResultPDF() {
     const studentFileName = String(S.user.name || 'Student').trim().replace(/[\\/:*?"<>|]/g, '-');
     const studentClassName = String(S.user.class || '').trim().replace(/[\\/:*?"<>|]/g, '-');
     pdf.save(`${studentFileName}${studentClassName ? ' - ' + studentClassName : ''}.pdf`);
-    await api('recordResultDownload',{studentId:S.user.email,studentName:S.user.name||'',className:S.user.class||'',term:q('studentTerm').value,academicYear:q('studentYear').value.trim()}).catch(()=>{});
-    toast('Student result PDF downloaded.', 'ok');
+    try{
+      await api('recordResultDownload',{studentId:S.user.email,studentName:S.user.name||'',className:S.user.class||'',term:q('studentTerm').value,academicYear:q('studentYear').value.trim()});
+      toast('Student result PDF downloaded and recorded.', 'ok');
+    }catch(trackError){console.warn('Student result PDF tracking failed:',trackError);toast('PDF downloaded, but the portal could not record the download.','err');}
   } catch(e) { toast('Could not generate PDF: '+e.message,'err'); }
 }
 
