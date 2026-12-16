@@ -5965,7 +5965,7 @@ function gtmcCardHTML(r, withId) {
         <tr><td class="l" style="text-transform:none">No. of times present</td><td class="c">${f(present)}</td></tr>
         <tr><td class="l" style="text-transform:none">No. of times absent</td><td class="c">${f(absent)}</td></tr></tbody></table></div>` : ''}
       ${t.showTermDates !== false ? `<div><div class="rc-bar">Term Schedule</div><table class="rc-t"><tbody>
-        <tr><td class="l" style="text-transform:none">School close</td><td class="c">${esc(formatReportDate(schoolCloseDate))}</td></tr>
+        <tr><td class="l" style="text-transform:none">School Vacates</td><td class="c">${esc(formatReportDate(schoolCloseDate))}</td></tr>
         <tr><td class="l" style="text-transform:none">Next term resumes</td><td class="c">${esc(formatReportDate(cal.next_term_begins))}</td></tr></tbody></table></div>` : ''}
       ${(sig || stamp) ? `<div class="rc-sig">${sig}${stamp}</div>` : ''}
     </div>
