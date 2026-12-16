@@ -551,7 +551,7 @@ async function api(action, payload = {}) {
     window.__gtmcActivityTrackingInstalled=true;
     let lastKey='',lastAt=0;
     window.gtmcTrackPortalAction_=function(eventType,target,element,destination){
-      if(!S.token||!target)return;
+      if(!S.token||!target||!hasRole('parent'))return;
       const section=document.querySelector('.panel.active')?.getAttribute('data-panel')||'Portal';
       const key=[section,eventType,target,destination||''].join('|'),now=Date.now();
       if(key===lastKey&&now-lastAt<1400)return;
