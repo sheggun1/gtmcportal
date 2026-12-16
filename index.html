@@ -1615,6 +1615,20 @@ async function renderAdmin() {
     </div>
 
     <div class="panel" data-panel="debtors">
+      <div class="card">
+        <h2>Bus Route Fee Setup</h2>
+        <p class="sub">Set separate optional Long Route and Short Route amounts by class, academic year and term.</p>
+        <div class="grid cols-4">
+          <div><label>Class</label><select id="busFeeClass"></select></div>
+          <div><label>Academic Year</label><input id="busFeeYear" value="2026/2027"></div>
+          <div><label>Term</label><select id="busFeeTerm"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
+          <div><label>Long Route Amount (₦)</label><input id="busFeeLong" type="number" min="0" step="0.01" placeholder="0.00"></div>
+          <div><label>Short Route Amount (₦)</label><input id="busFeeShort" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="blue" onclick="saveBusRouteFees()">Save Bus Route Fees</button><button class="sec" onclick="loadBusRouteFees()">Load Existing Amounts</button></div>
+        <div id="busFeeSetupStatus" class="portal-note">Configure the two route amounts. Existing school fees and other charges are not changed.</div>
+      </div>
+
       <div class="gtmc-module-hero" data-module="debtors"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>FINANCE</span><span class="gtmc-module-eyebrow-line"></span></div><h1>Fee & Debtor Management</h1><p>Review outstanding balances and maintain student debt records.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">SCHOOL PORTAL</span><span class="gtmc-module-aside-rule"></span><span class="gtmc-module-aside-caption">Organised. Connected. Informed.</span></div></div>
       <div class="card">
         <h2>Debtors</h2>
@@ -1820,7 +1834,7 @@ async function renderAdmin() {
     pubYear.addEventListener('change',loadGeneratedPreviewStudents);
     pubYear.addEventListener('blur',loadGeneratedPreviewStudents);
   }
-  ['snClass','seClass','tClass','tClassTeacherClass','pubClass','remClass','trClass','linkClass','dmnClass','dbClass','pdfClass','perfClass','brClass','assPubClass'].forEach(id => {
+  ['snClass','seClass','tClass','tClassTeacherClass','pubClass','remClass','trClass','linkClass','dmnClass','dbClass','busFeeClass','pdfClass','perfClass','brClass','assPubClass'].forEach(id => {
     const el = q(id); if (el) {
       const old = el.value;
       const armOptions = classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -1829,7 +1843,8 @@ async function renderAdmin() {
         const generalOptions = groups.map(base => `<option value="GENERAL:${esc(base)}">${esc(base)} (All Arms)</option>`).join('');
         el.innerHTML = '<option value="">Choose class</option>' + generalOptions + '<optgroup label="Individual Arms">' + armOptions + '</optgroup>';
       } else el.innerHTML = '<option value="">Choose class</option>' + armOptions;
-      if (Array.from(el.options).some(o => o.value === old)) el.value = old; else if (classes.length) el.value = classes[0];
+      if (Array.from(el.options).some(o => o.value === old)) el.value = old;
+      if(id==='busFeeClass' && !el.value && el.options.length>1) el.selectedIndex=1; else if (classes.length) el.value = classes[0];
     }
   });
   q('annClasses').innerHTML = classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -4822,6 +4837,22 @@ async function renderParent() {
           <div><label>Select Term</label><select id="pFeeTerm" onchange="parentLoadFees()"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
         </div>
       </div>
+      
+      <div class="card" id="pBusRouteCard" style="border:1px solid #c7d8eb;border-radius:14px;background:#f8fbff;margin-bottom:18px">
+        <h2>Optional Bus Transportation</h2>
+        <p class="sub">Choose Long Route, Short Route, or both. Each route is billed separately and is optional.</p>
+        <div class="grid cols-2" style="gap:16px">
+          <label id="pLongRoutePanel" style="display:flex;align-items:flex-start;gap:12px;padding:18px;border:2px solid #c5d7eb;border-radius:12px;background:#fff;text-transform:none;letter-spacing:0;cursor:pointer;margin:0">
+            <input id="pLongRoute" type="checkbox" style="width:19px;height:19px;margin-top:2px;flex:0 0 auto" onchange="parentSaveBusRouteChoice()">
+            <span><strong style="display:block;color:#0756a8;font-size:15px">Long Route</strong><span id="pLongRouteAmount" style="display:block;color:#52677d;font-size:13px;margin-top:5px">Loading amount…</span><small style="display:block;color:#687b8f;margin-top:5px">Optional transportation selection</small></span>
+          </label>
+          <label id="pShortRoutePanel" style="display:flex;align-items:flex-start;gap:12px;padding:18px;border:2px solid #c5d7eb;border-radius:12px;background:#fff;text-transform:none;letter-spacing:0;cursor:pointer;margin:0">
+            <input id="pShortRoute" type="checkbox" style="width:19px;height:19px;margin-top:2px;flex:0 0 auto" onchange="parentSaveBusRouteChoice()">
+            <span><strong style="display:block;color:#0756a8;font-size:15px">Short Route</strong><span id="pShortRouteAmount" style="display:block;color:#52677d;font-size:13px;margin-top:5px">Loading amount…</span><small style="display:block;color:#687b8f;margin-top:5px">Optional transportation selection</small></span>
+          </label>
+        </div>
+        <div id="pBusRouteSummary" class="portal-note" style="margin-top:14px">Select a term to view available bus routes.</div>
+      </div>
       <div id="pFeeStatementBox"><div class="empty">Choose a ward, academic year and term to view the fee statement.</div></div>
     </div>`;
 
@@ -4920,6 +4951,68 @@ async function parentLoad() {
   }
 }
 
+
+async function parentLoadBusRoutes(ward,academicYear,term) {
+  try {
+    const data=await api('parentGetBusRouteOptions',{studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term});
+    window.__PARENT_BUS_ROUTE_CONTEXT={studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term};
+    window.__PARENT_BUS_ROUTE_LOADING=true;
+    q('pLongRoute').checked=!!data.longRoute.selected;q('pShortRoute').checked=!!data.shortRoute.selected;
+    window.__PARENT_BUS_ROUTE_AMOUNTS={long:Number(data.longRoute.amount)||0,short:Number(data.shortRoute.amount)||0};
+    const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
+    q('pLongRouteAmount').textContent=data.longRoute.amount>0?money(data.longRoute.amount):'Not configured by the school yet';
+    q('pShortRouteAmount').textContent=data.shortRoute.amount>0?money(data.shortRoute.amount):'Not configured by the school yet';
+    q('pLongRoute').disabled=!(Number(data.longRoute.amount)>0);q('pShortRoute').disabled=!(Number(data.shortRoute.amount)>0);
+    q('pLongRoutePanel').style.opacity=q('pLongRoute').disabled?'.55':'1';q('pShortRoutePanel').style.opacity=q('pShortRoute').disabled?'.55':'1';
+    parentUpdateBusRouteSummary();
+  } catch(e) { q('pBusRouteSummary').textContent=e.message||'Unable to load bus route options.';q('pLongRoute').disabled=true;q('pShortRoute').disabled=true; }
+  finally { window.__PARENT_BUS_ROUTE_LOADING=false; }
+}
+function parentUpdateBusRouteSummary() {
+  const amounts=window.__PARENT_BUS_ROUTE_AMOUNTS||{},chosen=[];
+  const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
+  if(q('pLongRoute').checked)chosen.push('Long Route — '+money(amounts.long));
+  if(q('pShortRoute').checked)chosen.push('Short Route — '+money(amounts.short));
+  q('pBusRouteSummary').textContent=chosen.length?'Selected Routes: '+chosen.join(' | '):'No bus route selected. Bus transportation is optional.';
+}
+async function parentSaveBusRouteChoice() {
+  if(window.__PARENT_BUS_ROUTE_LOADING)return;
+  const ctx=window.__PARENT_BUS_ROUTE_CONTEXT;if(!ctx)return;
+  const long=q('pLongRoute'),short=q('pShortRoute'),longRoute=!!long.checked,shortRoute=!!short.checked;
+  long.disabled=true;short.disabled=true;
+  try {
+    await api('parentSaveBusRoutes',{studentId:ctx.studentId,className:ctx.className,academicYear:ctx.academicYear,term:ctx.term,longRoute:longRoute,shortRoute:shortRoute});
+    parentUpdateBusRouteSummary();await parentLoadFees();
+  } catch(e) {
+    long.checked=!longRoute;short.checked=!shortRoute;parentUpdateBusRouteSummary();toast(e.message||'Unable to save bus route selection.','err');
+  } finally {
+    long.disabled=!(Number((window.__PARENT_BUS_ROUTE_AMOUNTS||{}).long)>0);
+    short.disabled=!(Number((window.__PARENT_BUS_ROUTE_AMOUNTS||{}).short)>0);
+  }
+}
+async function saveBusRouteFees() {
+  const cls=q('busFeeClass').value,year=q('busFeeYear').value.trim(),term=q('busFeeTerm').value;
+  const long=Number(q('busFeeLong').value),short=Number(q('busFeeShort').value);
+  if(!cls||!year){toast('Choose a class and academic year.','err');return;}
+  if(!Number.isFinite(long)||long<=0||!Number.isFinite(short)||short<=0){toast('Enter a positive amount for both routes.','err');return;}
+  const status=q('busFeeSetupStatus');status.textContent='Saving route fees…';
+  try {
+    await api('adminSaveFeeStructure',{className:cls,academicYear:year,term:term,category:'Long Route Bus Fees',amount:long});
+    await api('adminSaveFeeStructure',{className:cls,academicYear:year,term:term,category:'Short Route Bus Fees',amount:short});
+    status.textContent='Long Route and Short Route fees saved separately.';toast('Bus route fees saved.','ok');
+  } catch(e){status.textContent=e.message||'Unable to save bus route fees.';toast(status.textContent,'err');}
+}
+async function loadBusRouteFees() {
+  const cls=q('busFeeClass').value,year=q('busFeeYear').value.trim(),term=q('busFeeTerm').value;
+  if(!cls||!year)return;
+  const status=q('busFeeSetupStatus');status.textContent='Loading saved route fees…';
+  try {
+    const rows=await api('adminGetFeeStructures',{className:cls,academicYear:year,term:term});
+    const long=rows.find(x=>x.category==='Long Route Bus Fees'),short=rows.find(x=>x.category==='Short Route Bus Fees');
+    q('busFeeLong').value=long?long.amount:'';q('busFeeShort').value=short?short.amount:'';
+    status.textContent='Existing route fee amounts loaded.';
+  } catch(e){status.textContent=e.message||'Unable to load route fees.';}
+}
 async function parentLoadFees() {
   const box=q('pFeeStatementBox'); if(!box) return;
   const idx=q('pWard') ? q('pWard').value : '';
@@ -4932,6 +5025,7 @@ async function parentLoadFees() {
   box.innerHTML='<div class="empty">Loading your child’s fee statement…</div>';
   try {
     const data=await api('parentGetFeeStatement',{studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term});
+    await parentLoadBusRoutes(ward,academicYear,term);
     const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
     const topTitle=q('pFeeTopTitle'),topAmount=q('pFeeTopAmount'),topPeriod=q('pFeeTopPeriod'),topStudent=q('pFeeTopStudent');
     const termLabel=String(term).replace('Term','Term ');
