@@ -858,9 +858,9 @@ function buildNav(items, defaultTab) {
   gtmcBulkUnlockScopeChanged();
 }
 function setNav(tabId) {
-  if(typeof gtmcTrackPortalAction_==='function')gtmcTrackPortalAction_('navigation',tabId,'nav','');
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabId));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tabId));
+  if(typeof gtmcTrackPortalAction_==='function')gtmcTrackPortalAction_('navigation',tabId,'nav','');
   const nav = document.querySelector('.nav-item[data-tab="' + tabId + '"]');
   if (nav && nav.dataset.onload) try { window[nav.dataset.onload](); } catch (e) {}
 }
