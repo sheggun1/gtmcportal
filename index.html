@@ -2976,12 +2976,10 @@ async function loadPortalUsageReports(){
       ab.innerHTML='<div class="grid cols-2" style="align-items:end;margin-bottom:12px"><div><label for="portalActivityClassFilter">View portal activity by class</label><select id="portalActivityClassFilter" onchange="renderPortalActivityClass()"><option value="All Classes"'+(activeActivityClass==='All Classes'?' selected':'')+'>All Classes</option>'+activityClasses.map(c=>'<option value="'+esc(c)+'"'+(c===activeActivityClass?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="portal-note" id="portalActivityClassCount">'+visibleActivities.length+' recorded action(s)'+(activeActivityClass==='All Classes'?' across all classes':' in '+esc(activeActivityClass))+'.</div></div>'+
         (visibleActivities.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Class</th><th>Role</th><th>Section</th><th>Clicked / Opened</th><th>Type</th></tr></thead><tbody>'+activityRows(visibleActivities)+'</tbody></table></div>':'<div class="empty">No portal click activity has been recorded for this class yet.</div>');
     }
-    const viewBox=q('portalResultViewsBox'),viewCount=q('portalResultViewCount');
-    if(viewCount)viewCount.textContent=resultViews.length+' recorded result views.';
-    if(viewBox)viewBox.innerHTML=resultViews.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th></tr></thead><tbody>'+
-      resultViews.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.name||r.viewedBy)+'<br><small>'+esc(r.viewedBy)+'</small></td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result views have been recorded yet. New successful result loads will appear here after the Apps Script update is deployed.</div>';
-    db.innerHTML=downloads.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Downloaded By</th><th>Role</th></tr></thead><tbody>'+
-      downloads.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td><strong>'+esc(r.downloadedByName||r.downloadedBy)+'</strong><br><small>'+esc(r.downloadedBy)+'</small></td><td>'+esc(r.role)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result PDF download events have been recorded yet.</div>';
+    window.__GTMC_RESULT_VIEW_ROWS=resultViews;
+    window.__GTMC_RESULT_DOWNLOAD_ROWS=downloads;
+    renderResultViewClass();
+    renderResultDownloadClass();
     if(!logins.length){
       lb.innerHTML='<div class="empty">No successful login records found.</div>';
     }else{
@@ -3010,6 +3008,30 @@ function renderPortalLoginClass(){
   const rows=(_portalUsageLogins||[]).filter(r=>(String(r.className||'').trim()||'Unassigned / Staff')===cls);
   target.innerHTML=portalLoginTableHTML_(rows);
   if(count)count.textContent=rows.length+' account(s) in '+cls+'.';
+}
+function renderResultViewClass(){
+  const box=q('portalResultViewsBox'),count=q('portalResultViewCount');
+  if(!box)return;
+  const rows=window.__GTMC_RESULT_VIEW_ROWS||[];
+  const classes=[...new Set(rows.map(r=>String(r.className||'').trim()||'Unassigned / Staff'))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  const prior=q('portalResultViewClassFilter')?.value||'All Classes';
+  const active=prior==='All Classes'||classes.includes(prior)?prior:'All Classes';
+  const visible=active==='All Classes'?rows:rows.filter(r=>(String(r.className||'').trim()||'Unassigned / Staff')===active);
+  if(count)count.textContent=visible.length+' recorded result view(s)'+(active==='All Classes'?' across all classes':' in '+active)+'.';
+  box.innerHTML='<div class="grid cols-2" style="align-items:end;margin-bottom:12px"><div><label for="portalResultViewClassFilter">View result views by class</label><select id="portalResultViewClassFilter" onchange="renderResultViewClass()"><option value="All Classes"'+(active==='All Classes'?' selected':'')+'>All Classes</option>'+classes.map(c=>'<option value="'+esc(c)+'"'+(c===active?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="portal-note">'+visible.length+' result view record(s)</div></div>'+
+    (visible.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th></tr></thead><tbody>'+visible.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.name||r.viewedBy)+'<br><small>'+esc(r.viewedBy)+'</small></td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result views have been recorded for this selection.</div>');
+}
+function renderResultDownloadClass(){
+  const box=q('portalDownloadsBox'),count=q('portalDownloadCount');
+  if(!box)return;
+  const rows=window.__GTMC_RESULT_DOWNLOAD_ROWS||[];
+  const classes=[...new Set(rows.map(r=>String(r.className||'').trim()||'Unassigned / Staff'))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  const prior=q('portalResultDownloadClassFilter')?.value||'All Classes';
+  const active=prior==='All Classes'||classes.includes(prior)?prior:'All Classes';
+  const visible=active==='All Classes'?rows:rows.filter(r=>(String(r.className||'').trim()||'Unassigned / Staff')===active);
+  if(count)count.textContent=visible.length+' recorded result PDF download(s)'+(active==='All Classes'?' across all classes':' in '+active)+'.';
+  box.innerHTML='<div class="grid cols-2" style="align-items:end;margin-bottom:12px"><div><label for="portalResultDownloadClassFilter">View result downloads by class</label><select id="portalResultDownloadClassFilter" onchange="renderResultDownloadClass()"><option value="All Classes"'+(active==='All Classes'?' selected':'')+'>All Classes</option>'+classes.map(c=>'<option value="'+esc(c)+'"'+(c===active?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div class="portal-note">'+visible.length+' download record(s)</div></div>'+
+    (visible.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Downloaded By</th><th>Role</th></tr></thead><tbody>'+visible.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td><strong>'+esc(r.downloadedByName||r.downloadedBy)+'</strong><br><small>'+esc(r.downloadedBy)+'</small></td><td>'+esc(r.role)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result PDF downloads have been recorded for this selection.</div>');
 }
 function renderPortalActivityClass(){
   const filter=q('portalActivityClassFilter'),box=q('portalActivityBox'),count=q('portalActivityClassCount');
