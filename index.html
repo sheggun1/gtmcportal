@@ -1676,6 +1676,10 @@ async function renderAdmin() {
 
     <div class="panel" data-panel="auditLogs">
       <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2>Parent &amp; Result Usage Summary</h2><p class="sub">Unique parent accounts, parents who downloaded PDFs, and accounts that successfully opened results.</p></div><button class="sec sm" onclick="loadPortalUsageReports()">Refresh Summary</button></div>
+        <div id="portalAudienceSummary" class="grid cols-4" style="margin-top:14px"><div class="portal-note">Load records to view usage counts.</div></div>
+      </div>
+      <div class="card">
         <div class="row" style="justify-content:space-between"><div><h2>Result Download Records</h2><p class="sub">Students whose result PDF download was initiated through the Parent or Student Portal.</p></div><button class="sec sm" onclick="loadPortalUsageReports()">Refresh Lists</button></div>
         <div id="portalDownloadCount" class="portal-note">Load records to view result downloads.</div>
         <div id="portalDownloadsBox"><div class="empty">Not loaded yet.</div></div>
@@ -2945,10 +2949,16 @@ async function loadPortalUsageReports(){
     const downloads=Array.isArray(data.downloads)?data.downloads:[];
     const logins=Array.isArray(data.logins)?data.logins:[];
     const activities=Array.isArray(data.activities)?data.activities:[];
+    const resultViews=Array.isArray(data.resultViews)?data.resultViews:[];
     window.__GTMC_PORTAL_ACTIVITY_ROWS=activities;
     _portalUsageLogins=logins;
     q('portalDownloadCount').textContent=downloads.length+' recorded result PDF download events.';
     q('portalLoginCount').textContent=logins.length+' unique accounts have at least one recorded login.';
+    const parentEmails=new Set(logins.filter(r=>String(r.role||'').toLowerCase().split(',').map(x=>x.trim()).includes('parent')).map(r=>String(r.email||'').trim().toLowerCase()).filter(Boolean));
+    const parentDownloaders=new Set(downloads.filter(r=>String(r.role||'').toLowerCase().split(',').map(x=>x.trim()).includes('parent')).map(r=>String(r.downloadedBy||'').trim().toLowerCase()).filter(Boolean));
+    const resultViewers=new Set(resultViews.filter(r=>String(r.role||'').toLowerCase().split(',').map(x=>x.trim()).includes('parent')).map(r=>String(r.viewedBy||'').trim().toLowerCase()).filter(Boolean));
+    const summary=q('portalAudienceSummary');
+    if(summary)summary.innerHTML='<div class="portal-note"><strong style="display:block;font-size:25px">'+parentEmails.size+'</strong>Unique parent accounts</div><div class="portal-note"><strong style="display:block;font-size:25px">'+parentDownloaders.size+'</strong>Parents who downloaded PDF</div><div class="portal-note"><strong style="display:block;font-size:25px">'+resultViewers.size+'</strong>Parents who opened results</div><div class="portal-note"><strong style="display:block;font-size:25px">'+resultViews.length+'</strong>Total result views</div>';
     const activityCount=q('portalActivityCount');if(activityCount)activityCount.textContent=activities.length+' recorded portal actions.';
     if(ab){
       const activityClasses=[...new Set(activities.flatMap(r=>(Array.isArray(r.classNames)&&r.classNames.length?r.classNames:['Unassigned / Staff']).map(c=>String(c||'').trim()||'Unassigned / Staff')))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
