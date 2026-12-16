@@ -546,6 +546,36 @@ const S = {
 };
 
 async function api(action, payload = {}) {
+  // Privacy-conscious tracking records visible control labels only, never typed values or passwords.
+  if(!window.__gtmcActivityTrackingInstalled){
+    window.__gtmcActivityTrackingInstalled=true;
+    let lastKey='',lastAt=0;
+    window.gtmcTrackPortalAction_=function(eventType,target,element,destination){
+      if(!S.token||!target)return;
+      const section=document.querySelector('.panel.active')?.getAttribute('data-panel')||'Portal';
+      const key=[section,eventType,target,destination||''].join('|'),now=Date.now();
+      if(key===lastKey&&now-lastAt<1400)return;
+      lastKey=key;lastAt=now;
+      api('recordPortalActivity',{section,target,eventType,element,destination:destination||''}).catch(()=>{});
+    };
+    document.addEventListener('click',function(event){
+      const el=event.target&&event.target.closest?event.target.closest('button,a,.nav-item,[role="button"]'):null;
+      if(!el||el.closest('#toast'))return;
+      const label=String(el.getAttribute('aria-label')||el.getAttribute('title')||el.innerText||el.textContent||'').replace(/\s+/g,' ').trim().slice(0,160);
+      if(!label)return;
+      let destination='';
+      if(el.tagName==='A'&&el.getAttribute('href')){
+        try{const u=new URL(el.href,location.href);destination=u.origin===location.origin?u.pathname:u.hostname+u.pathname;}catch(e){}
+      }
+      window.gtmcTrackPortalAction_('click',label,el.tagName.toLowerCase(),destination);
+    },true);
+    document.addEventListener('change',function(event){
+      const el=event.target;
+      if(!el||!el.matches||!el.matches('select,input[type="checkbox"],input[type="radio"]'))return;
+      const label=String(el.id||el.getAttribute('aria-label')||el.name||'Selection').slice(0,160);
+      window.gtmcTrackPortalAction_('change',label,el.tagName.toLowerCase(),'');
+    },true);
+  }
   let res;
   try {
     res = await fetch(API, {
@@ -828,6 +858,7 @@ function buildNav(items, defaultTab) {
   gtmcBulkUnlockScopeChanged();
 }
 function setNav(tabId) {
+  if(typeof gtmcTrackPortalAction_==='function')gtmcTrackPortalAction_('navigation',tabId,'nav','');
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabId));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tabId));
   const nav = document.querySelector('.nav-item[data-tab="' + tabId + '"]');
@@ -1648,6 +1679,10 @@ async function renderAdmin() {
         <div class="row" style="justify-content:space-between"><div><h2>Result Download Records</h2><p class="sub">Students whose result PDF download was initiated through the Parent or Student Portal.</p></div><button class="sec sm" onclick="loadPortalUsageReports()">Refresh Lists</button></div>
         <div id="portalDownloadCount" class="portal-note">Load records to view result downloads.</div>
         <div id="portalDownloadsBox"><div class="empty">Not loaded yet.</div></div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center"><div><h2>Portal Click Activity</h2><p class="sub">Shows the portal section and control each signed-in account opens or clicks. Text typed into fields and passwords are not recorded.</p></div><span id="portalActivityCount" class="portal-note">Load records to view activity.</span></div>
+        <div id="portalActivityBox"><div class="empty">Not loaded yet.</div></div>
       </div>
       <div class="card">
         <h2>Accounts That Have Logged In</h2>
@@ -2893,17 +2928,22 @@ function auditDateValue_(value) {
 
 let _portalUsageLogins=[];
 async function loadPortalUsageReports(){
-  const db=q('portalDownloadsBox'),lb=q('portalLoginsBox');
+  const db=q('portalDownloadsBox'),lb=q('portalLoginsBox'),ab=q('portalActivityBox');
   if(!db||!lb)return;
   db.innerHTML='<div class="empty">Loading download records…</div>';
   lb.innerHTML='<div class="empty">Loading login records…</div>';
+  if(ab)ab.innerHTML='<div class="empty">Loading portal activity…</div>';
   try{
     const data=await api('adminGetPortalUsageReports',{});
     const downloads=Array.isArray(data.downloads)?data.downloads:[];
     const logins=Array.isArray(data.logins)?data.logins:[];
+    const activities=Array.isArray(data.activities)?data.activities:[];
     _portalUsageLogins=logins;
     q('portalDownloadCount').textContent=downloads.length+' recorded result PDF download events.';
     q('portalLoginCount').textContent=logins.length+' unique accounts have at least one recorded login.';
+    const activityCount=q('portalActivityCount');if(activityCount)activityCount.textContent=activities.length+' recorded portal actions.';
+    if(ab)ab.innerHTML=activities.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Account</th><th>Role</th><th>Section</th><th>Clicked / Opened</th><th>Type</th></tr></thead><tbody>'+
+      activities.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.name||r.email)+'<br><small>'+esc(r.email)+'</small></td><td>'+esc(r.role)+'</td><td>'+esc(r.section)+'</td><td><strong>'+esc(r.target)+'</strong>'+(r.destination?'<br><small>'+esc(r.destination)+'</small>':'')+'</td><td>'+esc(r.eventType)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No portal click activity has been recorded yet. Activity tracking starts after the updated Apps Script and portal are active.</div>';
     db.innerHTML=downloads.length?'<div class="table-wrap"><table><thead><tr><th>Date &amp; Time</th><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic Year</th><th>Downloaded By</th></tr></thead><tbody>'+
       downloads.map(r=>'<tr><td>'+esc(formatDateTime_(r.timestamp))+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.studentId)+'</td><td>'+esc(r.className)+'</td><td>'+esc(r.term)+'</td><td>'+esc(r.academicYear)+'</td><td>'+esc(r.downloadedBy)+' ('+esc(r.role)+')</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No result PDF download events have been recorded yet.</div>';
     if(!logins.length){
@@ -2920,6 +2960,7 @@ async function loadPortalUsageReports(){
   }catch(e){
     db.innerHTML='<div class="empty">'+esc(e.message||'Unable to load download records.')+'</div>';
     lb.innerHTML='<div class="empty">'+esc(e.message||'Unable to load login records.')+'</div>';
+    if(ab)ab.innerHTML='<div class="empty">'+esc(e.message||'Unable to load portal activity.')+'</div>';
   }
 }
 function portalLoginTableHTML_(rows){
@@ -5503,7 +5544,9 @@ async function downloadCurrentReportPDF() {
     const className = String(ward.className || result.student?.className || result.student?.class || 'Class').trim();
     const safeFilePart = value => value.replace(/[\\/:*?"<>|]/g, '-').replace(/\\s+/g, ' ').trim();
     pdf.save(`${safeFilePart(studentName)} - ${safeFilePart(className)}.pdf`);
-    await api('recordResultDownload',{studentId:String(ward.studentId||result.student?.studentId||''),studentName:studentName,className:className,term:String(result.term||q('pTerm').value),academicYear:String(result.academicYear||q('pYear').value.trim())}).catch(()=>{});
+    try{
+      await api('recordResultDownload',{studentId:String(ward.studentId||result.student?.studentId||''),studentName:studentName,className:className,term:String(result.term||q('pTerm').value),academicYear:String(result.academicYear||q('pYear').value.trim())});
+    }catch(trackError){console.warn('Result PDF download tracking failed:',trackError);toast('PDF downloaded, but the portal could not record the download.','err');}
     toast('Result PDF downloaded.', 'ok');
   } catch (e) {
     console.error(e);
