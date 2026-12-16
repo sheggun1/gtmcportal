@@ -2954,6 +2954,27 @@ async function loadPortalUsageReports(){
     const logins=Array.isArray(data.logins)?data.logins:[];
     const activities=Array.isArray(data.activities)?data.activities:[];
     const resultViews=Array.isArray(data.resultViews)?data.resultViews:[];
+    // Resolve missing names from the existing student-list endpoint.
+    // This is frontend-only and does not write to or change the backend.
+    const nameByClassAndId={};
+    const classesToResolve=[...new Set(resultViews.filter(r=>!String(r.studentName||'').trim()&&String(r.studentId||'').trim()&&String(r.className||'').trim()).map(r=>String(r.className).trim()))];
+    await Promise.all(classesToResolve.map(async cls=>{
+      try{
+        const students=await api('getStudents',{className:cls});
+        (students||[]).forEach(student=>{
+          const sid=String(student.student_id||student.studentId||student.id||'').trim();
+          const name=String(student.name||student.student_name||student.studentName||'').trim();
+          if(sid&&name)nameByClassAndId[cls.toLowerCase()+'||'+sid.toLowerCase()]=name;
+        });
+      }catch(e){}
+    }));
+    resultViews.forEach(r=>{
+      if(!String(r.studentName||'').trim()){
+        const cls=String(r.className||'').trim(),sid=String(r.studentId||'').trim();
+        const resolved=nameByClassAndId[cls.toLowerCase()+'||'+sid.toLowerCase()];
+        if(resolved)r.studentName=resolved;
+      }
+    });
     window.__GTMC_PORTAL_ACTIVITY_ROWS=activities;
     _portalUsageLogins=logins;
     q('portalDownloadCount').textContent=downloads.length+' recorded result PDF download events.';
