@@ -5662,7 +5662,15 @@ function recordResultDownload_(p,token){
   }else if(roles.indexOf('student')>=0){
     if(String(user.class||'')!==className||String(user.email||'')!==studentId)throw new Error('You can only record a download for your own result.');
   }else throw new Error('Only parent or student accounts can record result downloads.');
-  logAudit(user.email,'resultPDFDownload',{studentId:studentId,studentName:String(p.studentName||''),className:className,term:term,academicYear:academicYear,downloadedByRole:roles.join(',')});
+  logAudit(user.email,'resultPDFDownload',{
+    downloadedByName:String(user.name||'').slice(0,120),
+    studentId:studentId,
+    studentName:String(p.studentName||'').slice(0,160),
+    className:className,
+    term:term,
+    academicYear:academicYear,
+    downloadedByRole:roles.join(',')
+  });
   return {recorded:true};
 }
 function recordPortalActivity_(p,token){
@@ -5745,7 +5753,7 @@ function adminGetPortalUsageReports_(p,token){
   const audit=gtmcGetAuditHistory_({actionFilter:'resultPDFDownload'},1000);
   const downloads=audit.map(function(r){
     let d=r.details||{};if(typeof d==='string'){try{d=JSON.parse(d);}catch(e){d={};}}
-    return {timestamp:r.timestamp,downloadedBy:r.email||'',studentId:String(d.studentId||''),studentName:String(d.studentName||''),className:String(d.className||''),term:String(d.term||''),academicYear:String(d.academicYear||''),role:String(d.downloadedByRole||'')};
+    return {timestamp:r.timestamp,downloadedBy:r.email||'',downloadedByName:String(d.downloadedByName||''),studentId:String(d.studentId||''),studentName:String(d.studentName||''),className:String(d.className||''),term:String(d.term||''),academicYear:String(d.academicYear||''),role:String(d.downloadedByRole||'')};
   });
   const viewAudit=gtmcGetAuditHistory_({actionFilter:'resultViewed'},1000);
   const resultViews=viewAudit.map(function(r){
