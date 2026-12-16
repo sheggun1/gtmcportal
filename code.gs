@@ -5657,6 +5657,7 @@ function recordResultDownload_(p,token){
 }
 function recordPortalActivity_(p,token){
   const user=verifyToken(token);
+  requireRole(token,['parent']);
   const section=String(p.section||'').trim().slice(0,100);
   const target=String(p.target||'').trim().slice(0,160);
   const eventType=String(p.eventType||'click').trim().slice(0,30);
