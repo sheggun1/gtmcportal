@@ -1825,8 +1825,7 @@ async function renderAdmin() {
   assignNavOnload('parents', 'loadParentAccounts');
   assignNavOnload('debtors', 'loadDebtsForClass');
   assignNavOnload('announcements', 'loadAnnouncementsAdmin');
-  assignNavOnload('auditLogs', 'loadAuditLogs');
-  assignNavOnload('auditLogs', 'loadPortalUsageReports');
+  assignNavOnload('auditLogs', 'loadAuditAndPortalUsageReports');
   assignNavOnload('reportcards', 'initReportCards');
   assignNavOnload('myAttendance', 'loadMyAttendance');
   const sumNav = document.querySelector('.nav-item[data-tab="attendanceSummary"]');
@@ -2911,6 +2910,10 @@ async function loadPortalUsageReports(){
     db.innerHTML='<div class="empty">'+esc(e.message||'Unable to load download records.')+'</div>';
     lb.innerHTML='<div class="empty">'+esc(e.message||'Unable to load login records.')+'</div>';
   }
+}
+
+async function loadAuditAndPortalUsageReports(){
+  await Promise.all([loadAuditLogs(),loadPortalUsageReports()]);
 }
 
 async function loadAuditLogs() {
