@@ -5248,24 +5248,18 @@ async function renderParent() {
     </div>
 
     <div class="panel" data-panel="fees">
-      <div id="pFeeTopBanner" class="card" style="position:relative;isolation:isolate;overflow:hidden;border:1px solid #173f70;border-radius:22px;background:linear-gradient(120deg,#061b38 0%,#0b3d73 58%,#1265a5 100%);padding:clamp(22px,4vw,38px);margin-bottom:20px;min-height:210px;box-shadow:0 14px 32px rgba(4,30,62,.18);color:#fff">
-        <div aria-hidden="true" style="position:absolute;z-index:-1;width:260px;height:260px;border-radius:50%;right:-65px;top:-115px;background:rgba(255,255,255,.09)"></div>
-        <div aria-hidden="true" style="position:absolute;z-index:-1;width:190px;height:190px;border-radius:50%;right:105px;bottom:-145px;border:1px solid rgba(255,255,255,.16)"></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;align-items:center">
-          <div style="min-width:0">
-            <div style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(255,255,255,.10);font-size:11px;font-weight:850;letter-spacing:.14em;color:#d9edff">
-              <span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#65e6bd;display:inline-block"></span>
-              STUDENT FEE SUMMARY
-            </div>
-            <div style="font-size:clamp(23px,3.5vw,34px);line-height:1.15;font-weight:900;letter-spacing:-.025em;color:#fff;margin-top:17px"> <span id="pFeeTopTitle">SCHOOL FEES FOR SECOND TERM</span></div>
-            <div id="pFeeTopPeriod" style="font-size:14px;font-weight:700;color:#c8e3ff;margin-top:10px">Term 2 · 2026/2027</div>
-            <div id="pFeeTopStudent" style="font-size:13px;line-height:1.5;font-weight:600;color:#dcecff;margin-top:15px">Your selected child’s total fee for this term</div>
-          </div>
-          <div style="min-width:0;padding:22px 24px;border:1px solid rgba(255,255,255,.2);border-radius:18px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px)">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.13em;color:#c8e3ff;text-transform:uppercase">Total fee payable</div>
-            <div id="pFeeTopAmount" style="font-size:clamp(32px,5vw,48px);line-height:1.12;font-weight:950;letter-spacing:-.035em;color:#fff;margin-top:12px;overflow-wrap:anywhere">Loading fee…</div>
-            <div style="font-size:12px;color:#dcecff;margin-top:10px">For the selected child and term</div>
-          </div>
+      <div id="pFeeTopBanner" class="card gtmc-student-fee-summary">
+        <div class="gtmc-fee-summary-decoration" aria-hidden="true"></div>
+        <div class="gtmc-fee-summary-main">
+          <div class="gtmc-fee-summary-kicker"><span aria-hidden="true">✦</span> STUDENT FEE SUMMARY</div>
+          <div class="gtmc-fee-summary-title"><span id="pFeeTopTitle">SCHOOL FEES FOR SECOND TERM</span></div>
+          <div id="pFeeTopPeriod" class="gtmc-fee-summary-period"><span aria-hidden="true">📅</span> Term 2 · 2026/2027</div>
+          <div id="pFeeTopStudent" class="gtmc-fee-summary-student">Your selected child’s total fee for this term</div>
+        </div>
+        <div class="gtmc-fee-summary-amount">
+          <div class="gtmc-fee-summary-amount-label"><span aria-hidden="true">₦</span> Total fee payable</div>
+          <div id="pFeeTopAmount" class="gtmc-fee-summary-amount-value">Loading fee…</div>
+          <div class="gtmc-fee-summary-amount-note">For the selected child and term</div>
         </div>
       </div>
       <div class="gtmc-fee-controls">
@@ -7710,6 +7704,69 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
  #portalAudienceSummary .gtmc-metric-value{font-size:clamp(18px,5vw,23px)!important}
 }
 
+
+/* Student fee summary: coordinated GTMC blue, teal and gold palette. */
+#appView #pFeeTopBanner.gtmc-student-fee-summary{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(230px,.75fr)!important;
+  align-items:center!important;gap:22px!important;min-height:190px!important;
+  padding:clamp(19px,3vw,30px)!important;margin:0 0 20px!important;
+  border:1px solid #c9def3!important;border-left:6px solid #1769c2!important;
+  border-radius:18px!important;
+  background:linear-gradient(115deg,#edf5ff 0%,#f8fbff 58%,#effaf7 100%)!important;
+  box-shadow:0 9px 24px rgba(16,59,105,.09)!important;color:#18324a!important
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-decoration{
+  position:absolute;z-index:-1;width:230px;height:230px;right:24%;top:-160px;
+  border:28px solid rgba(7,139,131,.055);border-radius:50%;pointer-events:none
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-main{min-width:0}
+#appView #pFeeTopBanner .gtmc-fee-summary-kicker{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 11px;
+  border:1px solid #c9def3;border-radius:999px;background:#dcecff;
+  color:#1459a6;font-size:10px;font-weight:900;letter-spacing:.13em
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-kicker span{color:#b78319;font-size:15px}
+#appView #pFeeTopBanner .gtmc-fee-summary-title{
+  margin-top:14px;color:#073b78;font-size:clamp(21px,3vw,31px);
+  line-height:1.17;font-weight:900;letter-spacing:-.025em;overflow-wrap:anywhere
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-period{
+  display:flex;align-items:center;gap:7px;margin-top:9px;
+  color:#087b73;font-size:13px;font-weight:800
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-student{
+  margin-top:12px;color:#52677d;font-size:12.5px;line-height:1.55;font-weight:650
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-amount{
+  min-width:0;padding:20px 21px;border:1px solid #1459a6;border-radius:15px;
+  background:linear-gradient(135deg,#1769c2 0%,#0756a8 65%,#078b83 125%);
+  box-shadow:0 9px 20px rgba(23,105,194,.19);color:#fff
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-amount-label{
+  display:flex;align-items:center;gap:8px;color:#e4f1ff;
+  font-size:10.5px;font-weight:850;letter-spacing:.1em;text-transform:uppercase
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-amount-label span{
+  display:grid;place-items:center;width:25px;height:25px;border-radius:8px;
+  background:rgba(255,255,255,.17);color:#fff;font-size:14px
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-amount-value{
+  margin-top:11px;color:#fff;font-size:clamp(29px,4.5vw,43px);
+  line-height:1.12;font-weight:950;letter-spacing:-.035em;
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-amount-note{
+  margin-top:9px;color:#d9edff;font-size:11px;font-weight:600
+}
+@media(max-width:650px){
+  #appView #pFeeTopBanner.gtmc-student-fee-summary{
+    grid-template-columns:minmax(0,1fr)!important;gap:16px!important;
+    min-height:0!important;padding:17px!important
+  }
+  #appView #pFeeTopBanner .gtmc-fee-summary-amount{padding:16px!important}
+  #appView #pFeeTopBanner .gtmc-fee-summary-title{font-size:22px}
+}
 </style>
 </body>
 </html>
