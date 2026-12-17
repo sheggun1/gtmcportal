@@ -851,7 +851,7 @@ function buildNav(items, defaultTab) {
   sidebar.innerHTML = items.map((g, i) => `
     <div class="group gtmc-sidebar-group" data-section-index="${i}">
       ${g.tabs.length===1 ? `<button type="button" class="gtmc-sidebar-section gtmc-sidebar-direct" data-section-index="${i}" data-tab="${g.tabs[0].id}" onclick="setNav(this.dataset.tab)"><span class="gtmc-section-icon">${gtmcNavIcon_(g.tabs[0].label,g.tabs[0].id)}</span><span>${esc(g.tabs[0].label)}</span></button>` : (g.title ? `<button type="button" class="gtmc-sidebar-section" data-section-index="${i}" onclick="gtmcSelectSection_(${i})"><span class="gtmc-section-icon">${gtmcNavIcon_(g.title,'section')}</span><span>${esc(g.title)}</span><span class="gtmc-section-chevron">›</span></button>` : '')}
-      ${g.tabs.map(t => `<div class="nav-item" data-tab="${t.id}" onclick="setNav('${t.id}')"><span class="dot"></span><span>${esc(t.label)}</span>${t.badge ? `<span class="count-badge">${t.badge}</span>` : ''}</div>`).join('')}
+      ${g.tabs.map(t => `<button type="button" class="nav-item" data-tab="${t.id}" onclick="setNav(this.dataset.tab)"><span class="dot"></span><span>${esc(t.label)}</span>${t.badge ? `<span class="count-badge">${t.badge}</span>` : ''}</button>`).join('')}
     </div>`).join('');
   const libNav = document.querySelector('.nav-item[data-tab="library"]');if (libNav) libNav.dataset.onload = 'loadLibrary';
   gtmcDecorateNav_();setNav(defaultTab);gtmcLoadBulkUnlockClasses();gtmcBulkUnlockScopeChanged();
@@ -7337,19 +7337,28 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
 #appView .gtmc-section-tab.active{background:var(--gtmc-blue)!important;color:#fff!important;border-color:var(--gtmc-blue)!important;box-shadow:0 4px 10px rgba(23,96,168,.18)}
 @media(max-width:760px){#appView .body-layout{grid-template-columns:minmax(0,1fr)!important}#appView .sidebar{display:flex!important;gap:7px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;padding:10px!important;border-right:0!important;border-bottom:1px solid #244365!important;scrollbar-width:thin}#appView .sidebar .group{display:flex!important;align-items:stretch!important;gap:6px!important;margin:0!important;flex:0 0 190px!important}#appView .sidebar .group-title{display:none!important}#appView .sidebar .gtmc-sidebar-section{height:100%;min-height:54px;font-size:12px;padding:9px}#appView .sidebar .nav-item{display:none!important}#appView .sidebar .nav-item .gtmc-nav-icon{flex-basis:21px;width:21px;height:21px}#appView main.content{padding:15px!important}#appView .gtmc-section-tabs{overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important}#appView .gtmc-section-tab{flex:0 0 auto!important}}
 
-/* Keep every feature directly in the sidebar; headings expand/collapse their own links. */
-#appView .gtmc-sidebar-group>.nav-item{display:flex!important;align-items:center!important;width:100%!important;box-sizing:border-box!important;text-align:left!important;cursor:pointer!important}
+/* GTMC dashboard and full-feature left navigation layout */
+#appView .gtmc-sidebar-group>.nav-item{display:flex!important;align-items:center!important;width:100%!important;box-sizing:border-box!important;text-align:left!important;cursor:pointer!important;appearance:none!important;background:transparent!important;color:#dce7f5!important;border:1px solid transparent!important;font:inherit!important}
+#appView .gtmc-sidebar-group>.nav-item:hover{background:rgba(255,255,255,.09)!important;color:#fff!important}
+#appView .gtmc-sidebar-group>.nav-item.active{background:#1760a8!important;color:#fff!important;border-color:#397fc0!important}
 #appView .gtmc-sidebar-group.gtmc-collapsed>.nav-item{display:none!important}
 #appView .gtmc-sidebar-group>.gtmc-sidebar-section{cursor:pointer!important}
 #appView .gtmc-section-tabs{display:none!important}
-@media (max-width:760px) {
-  #appView .body-layout{display:grid!important;grid-template-columns:minmax(140px,42vw) minmax(0,1fr)!important;align-items:stretch!important;gap:0!important}
-  #appView .sidebar{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:auto!important;min-width:0!important;height:100%!important;box-sizing:border-box!important;overflow-x:hidden!important;overflow-y:auto!important;white-space:normal!important;position:relative!important;top:auto!important;padding:10px 7px!important;border-right:1px solid #244365!important;border-bottom:0!important;background:linear-gradient(180deg,#102b50,#0b1e38)!important}
-  #appView .sidebar .group,#appView .sidebar .gtmc-sidebar-group{display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;margin:0!important}
-  #appView .sidebar .gtmc-sidebar-section{display:flex!important;width:100%!important;min-height:42px!important;height:auto!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;justify-content:flex-start!important;text-align:left!important;font-size:12px!important;line-height:1.25!important;padding:9px 6px!important}
-  #appView .sidebar .nav-item{display:flex!important;width:100%!important;min-height:40px!important;height:auto!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;justify-content:flex-start!important;text-align:left!important;font-size:11px!important;line-height:1.25!important;padding:8px 5px!important}
-  #appView .sidebar .nav-item .gtmc-nav-icon{flex:0 0 19px!important;width:19px!important;height:19px!important}
-  #appView main.content{min-width:0!important;width:100%!important;box-sizing:border-box!important;padding:12px 8px!important}
+@media(max-width:760px){
+ #appView .body-layout{display:grid!important;grid-template-columns:148px minmax(0,1fr)!important;align-items:stretch!important;gap:0!important;min-height:calc(100vh - 68px)!important}
+ #appView .sidebar{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;width:148px!important;min-width:148px!important;height:100%!important;box-sizing:border-box!important;overflow-x:hidden!important;overflow-y:auto!important;white-space:normal!important;position:relative!important;top:auto!important;padding:9px 6px!important;border-right:1px solid #244365!important;border-bottom:0!important;background:linear-gradient(180deg,#102b50,#0b1e38)!important}
+ #appView .sidebar .group,#appView .sidebar .gtmc-sidebar-group{display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;margin:0 0 7px!important}
+ #appView .sidebar .gtmc-sidebar-section{display:flex!important;width:100%!important;min-height:40px!important;height:auto!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;justify-content:flex-start!important;text-align:left!important;font-size:11px!important;line-height:1.25!important;padding:8px 5px!important}
+ #appView .sidebar .nav-item{display:flex!important;width:100%!important;min-height:38px!important;height:auto!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;justify-content:flex-start!important;text-align:left!important;font-size:10px!important;line-height:1.25!important;padding:7px 4px!important;margin:2px 0!important;gap:5px!important}
+ #appView .sidebar .nav-item .gtmc-nav-icon{flex:0 0 17px!important;width:17px!important;height:17px!important;font-size:11px!important}
+ #appView main.content{display:block!important;min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:10px 8px 24px!important;overflow-x:hidden!important}
+ #appView main.content .page-head{padding:14px 12px!important;margin-bottom:12px!important}
+ #appView main.content .page-head h1{font-size:18px!important}
+ #appView main.content .card,#appView main.content .panel .card{padding:11px!important;min-width:0!important;max-width:100%!important}
+ #appView main.content .grid,#appView main.content .grid.cols-2,#appView main.content .grid.cols-3,#appView main.content .grid.cols-4{display:grid!important;grid-template-columns:minmax(0,1fr)!important;min-width:0!important}
+ #appView main.content .row{min-width:0!important;flex-wrap:wrap!important}
+ #appView main.content .table-wrap{max-width:100%!important;overflow-x:auto!important}
+ #appView main.content input,#appView main.content select,#appView main.content textarea{max-width:100%!important;box-sizing:border-box!important}
 }
 
 </style>
