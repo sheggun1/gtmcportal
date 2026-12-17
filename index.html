@@ -517,6 +517,46 @@ button.btn-loading:after{content:"";position:absolute;right:12px;top:50%;width:1
  }
 }
 
+
+
+/* Parent School Fees: colourful information placeholders with clear icons. */
+#appView [data-panel="fees"] .gtmc-fee-controls{
+  padding:19px;margin:0 0 18px;background:#fff;border:1px solid #c9d9eb;
+  border-radius:17px;box-shadow:0 5px 18px rgba(16,55,96,.07)
+}
+#appView [data-panel="fees"] .gtmc-fee-controls-heading{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+#appView [data-panel="fees"] .gtmc-fee-controls-heading h2{font-size:16px;color:#103e70;margin:0 0 3px}
+#appView [data-panel="fees"] .gtmc-fee-controls-heading p{font-size:12px;color:#5d7188;margin:0}
+#appView [data-panel="fees"] .gtmc-fee-icon{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:13px;background:#e7f1ff;font-size:23px}
+#appView [data-panel="fees"] .gtmc-fee-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+#appView [data-panel="fees"] .gtmc-fee-filter{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #cbdcf0;border-radius:12px;background:#edf5ff;color:#174b80;font-size:11px;font-weight:800}
+#appView [data-panel="fees"] .gtmc-fee-filter>span{display:flex;align-items:center;gap:7px}
+#appView [data-panel="fees"] .gtmc-fee-filter input,#appView [data-panel="fees"] .gtmc-fee-filter select{background:#fff;border-color:#b8cde5}
+#appView [data-panel="fees"] .gtmc-fee-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:11px;margin:16px 0 22px}
+#appView [data-panel="fees"] .gtmc-fee-metric{display:flex;min-width:0;min-height:112px;flex-direction:column;justify-content:center;gap:6px;padding:14px;border:1px solid;border-left:5px solid;border-radius:14px;box-shadow:0 5px 14px rgba(17,54,96,.07)}
+#appView [data-panel="fees"] .gtmc-fee-metric-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.78);font-size:17px}
+#appView [data-panel="fees"] .gtmc-fee-metric-label{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+#appView [data-panel="fees"] .gtmc-fee-metric strong{font-size:clamp(17px,2vw,23px);line-height:1.2;font-weight:900;overflow-wrap:anywhere;color:#173b62}
+#appView [data-panel="fees"] .gtmc-fee-metric.fee-blue{background:#e7f1ff;border-color:#b8d2f4;border-left-color:#1769c2}
+#appView [data-panel="fees"] .gtmc-fee-metric.fee-teal{background:#ddf6f2;border-color:#a8e2d8;border-left-color:#078b83}
+#appView [data-panel="fees"] .gtmc-fee-metric.fee-gold{background:#fff1d8;border-color:#f0d49b;border-left-color:#bd8117}
+#appView [data-panel="fees"] #pBusRouteCard{border:1px solid #b8d2f4!important;background:#edf5ff!important;border-radius:16px!important;padding:18px!important}
+#appView [data-panel="fees"] #pBusRouteCard h2:before{content:"🚌";display:inline-grid;place-items:center;width:34px;height:34px;margin-right:9px;border-radius:10px;background:#d9eaff;vertical-align:middle}
+#appView [data-panel="fees"] #pLongRoutePanel{border-color:#8fc9bf!important;background:#e7f8f4!important}
+#appView [data-panel="fees"] #pShortRoutePanel{border-color:#c8b5ed!important;background:#f2edff!important}
+#appView [data-panel="fees"] #pLongRoutePanel:before{content:"🚌";font-size:21px}
+#appView [data-panel="fees"] #pShortRoutePanel:before{content:"🚐";font-size:21px}
+#appView [data-panel="fees"] #pFeeStatementBox>.card{border-radius:17px;border-color:#cbdcf0}
+#appView [data-panel="fees"] #pFeeStatementBox h3{display:flex;align-items:center;gap:8px;color:#123f70}
+#appView [data-panel="fees"] #pFeeStatementBox h3:first-of-type:before{content:"📋"}
+#appView [data-panel="fees"] #pFeeStatementBox h3:nth-of-type(2):before{content:"💳"}
+@media(max-width:600px){
+ #appView [data-panel="fees"] .gtmc-fee-controls{padding:13px}
+ #appView [data-panel="fees"] .gtmc-fee-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px}
+ #appView [data-panel="fees"] .gtmc-fee-metric{min-height:96px;padding:10px}
+ #appView [data-panel="fees"] #pFeeTopBanner{min-height:0!important;padding:18px!important}
+}
+
 </style>
 <link rel="stylesheet" href="gtmc-shell-refresh.css">
 <link rel="stylesheet" href="gtmc-nonresult-ui.css">
@@ -5228,12 +5268,11 @@ async function renderParent() {
           </div>
         </div>
       </div>
-      <div class="card toolbar">
-        <h2>My Child’s Fees</h2>
-        <p class="sub">View the fee breakdown, payments and outstanding balance for your linked child only.</p>
-        <div class="grid cols-3">
-          <div><label>Academic Year</label><input id="pFeeYear" value="2026/2027" onchange="parentLoadFees()" onkeydown="if(event.key==='Enter'){event.preventDefault();parentLoadFees();}"></div>
-          <div><label>Select Term</label><select id="pFeeTerm" onchange="parentLoadFees()"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></div>
+      <div class="gtmc-fee-controls">
+        <div class="gtmc-fee-controls-heading"><span class="gtmc-fee-icon" aria-hidden="true">⚙️</span><div><h2>My Child’s Fees</h2><p>View the fee breakdown, payments and outstanding balance for your linked child only.</p></div></div>
+        <div class="gtmc-fee-filter-grid">
+          <label class="gtmc-fee-filter"><span><span aria-hidden="true">📅</span> Academic Year</span><input id="pFeeYear" value="2026/2027" onchange="parentLoadFees()" onkeydown="if(event.key==='Enter'){event.preventDefault();parentLoadFees();}"></label>
+          <label class="gtmc-fee-filter"><span><span aria-hidden="true">🗓️</span> Select Term</span><select id="pFeeTerm" onchange="parentLoadFees()"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></label>
         </div>
       </div>
       
@@ -5477,10 +5516,10 @@ async function parentLoadFees() {
         <div><h2>Fee Statement</h2><p class="sub">${esc(data.student?.name||ward.studentName)} · ${esc(data.student?.className||ward.className)} · ${esc(term)} · ${esc(academicYear)}</p></div>
         <span class="badge">Private student statement</span>
       </div>
-      <div class="grid cols-3" style="margin:14px 0">
-        <div class="stat"><div class="sub">Total Due</div><strong>${money(data.totalDue)}</strong></div>
-        <div class="stat"><div class="sub">Total Paid</div><strong>${money(data.totalPaid)}</strong></div>
-        <div class="stat"><div class="sub">Outstanding Balance</div><strong>${money(data.balance)}</strong></div>
+      <div class="gtmc-fee-metrics">
+        <div class="gtmc-fee-metric fee-blue"><span class="gtmc-fee-metric-icon" aria-hidden="true">🧾</span><span class="gtmc-fee-metric-label">Total Due</span><strong>${money(data.totalDue)}</strong></div>
+        <div class="gtmc-fee-metric fee-teal"><span class="gtmc-fee-metric-icon" aria-hidden="true">💳</span><span class="gtmc-fee-metric-label">Total Paid</span><strong>${money(data.totalPaid)}</strong></div>
+        <div class="gtmc-fee-metric fee-gold"><span class="gtmc-fee-metric-icon" aria-hidden="true">⏳</span><span class="gtmc-fee-metric-label">Outstanding Balance</span><strong>${money(data.balance)}</strong></div>
       </div>
       <h3>Fee Breakdown</h3><div class="table-wrap"><table><thead><tr><th>Fee Category</th><th style="text-align:right">Amount Due</th><th style="text-align:right">Amount Paid</th><th style="text-align:right">Balance</th></tr></thead><tbody>${lineRows}</tbody></table></div>
       <h3 style="margin-top:20px">Payment History</h3><div class="table-wrap"><table><thead><tr><th>Receipt No.</th><th>Fee Category</th><th>Date</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead><tbody>${paymentRows}</tbody></table></div>
