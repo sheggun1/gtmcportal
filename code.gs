@@ -171,7 +171,7 @@ function route(action, p) {
     if (hasRole_(sessionUser, 'parent') && [
       'recordPWAInstall','sessionActivity','me','parentGetWards','parentGetResult','parentAskResultAI','parentGetDebts',
       'parentGetAnnouncements','parentGetTestBreakdown','getDomainSettings',
-      'parentSubmitEnquiry','parentGetEnquiries','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','recordPortalActivity','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
+      'parentSubmitEnquiry','parentGetEnquiries','parentSaveMyWhatsApp','parentGetWhatsAppContext','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','recordPortalActivity','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
     ].indexOf(action) === -1) {
       throw new Error('Permission denied for parent account.');
     }
@@ -230,6 +230,12 @@ function route(action, p) {
     case 'parentGetEnquiries':  return parentGetEnquiries(p, p.token);
     case 'adminGetParentEnquiries': return adminGetParentEnquiries(p, p.token);
     case 'adminReplyParentEnquiry': return adminReplyParentEnquiry(p, p.token);
+    case 'adminGetEnquiryAttachment': return adminGetEnquiryAttachment_(p,p.token);
+    case 'parentSaveMyWhatsApp': return gtmcSaveMyWhatsApp_(p,p.token);
+    case 'parentGetWhatsAppContext': return gtmcGetWhatsAppContext_(p,p.token);
+    case 'teacherSaveMyWhatsApp': return gtmcSaveMyWhatsApp_(p,p.token);
+    case 'teacherGetWhatsAppContext': return gtmcGetWhatsAppContext_(p,p.token);
+    case 'adminGetWhatsAppDirectory': return gtmcAdminGetWhatsAppDirectory_(p,p.token);
     case 'getMyNotifications':  return getMyNotifications(p, p.token);
     case 'markNotificationRead': return markNotificationRead(p, p.token);
     case 'adminCreateBackup':   return adminCreateBackup(p, p.token);
@@ -5610,12 +5616,32 @@ function parentSubmitEnquiry(p, token) {
     if (!studentId || !className) throw new Error('Provide both className and studentId, or neither.');
     portalAssertLinkedParent_(parent, className, studentId);
   }
-  const id = Utilities.getUuid(), now = new Date();
-  getSheet('ParentEnquiries').appendRow([id, parent.email, parent.name || '', studentId, className, category, subject, message, 'open', '', now, '', '', '', now]);
-  logAudit(parent.email, 'parentSubmitEnquiry', { enquiryId: id, category: category, studentId: studentId, className: className });
-  try { ADMIN_EMAILS.forEach(function (addr) { MailApp.sendEmail({ to: addr, subject: '[GTMC] New parent enquiry', body: 'A parent has submitted an enquiry.\nReference: ' + id + '\nCategory: ' + category + '\nSubject: ' + subject + '\n\n' + message }); }); } catch (e) {}
+  const attachmentDataUrl=String(p.attachmentDataUrl||'');
+  const attachmentName=String(p.attachmentName||'Supporting image').replace(/[\\/:*?"<>|]/g,'_').slice(0,120);
+  let attachmentFileId='',attachmentMime='';
+  if(attachmentDataUrl){
+    if(category.toLowerCase()!=='result error')throw new Error('Image attachments are only available for result complaints.');
+    if(attachmentDataUrl.length>1500000)throw new Error('Image is too large. Please choose an image under 1 MB.');
+    const match=attachmentDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if(!match)throw new Error('Choose a JPG, PNG or WebP image.');
+    const bytes=Utilities.base64Decode(match[2]);
+    if(bytes.length>1048576)throw new Error('Image is too large. Please choose an image under 1 MB.');
+    attachmentMime=match[1];
+    const folders=DriveApp.getFoldersByName('GTMC Result Complaint Attachments');
+    const folder=folders.hasNext()?folders.next():DriveApp.createFolder('GTMC Result Complaint Attachments');
+    attachmentFileId=folder.createFile(Utilities.newBlob(bytes,attachmentMime,attachmentName)).getId();
+  }
+  const sh=getSheet('ParentEnquiries');
+  ensureHeaders(sh,['attachment_file_id','attachment_name','attachment_mime'],null,'ParentEnquiries');
+  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(function(h){return String(h||'').trim();});
+  const id=Utilities.getUuid(),now=new Date(),row=new Array(headers.length).fill('');
+  const values={id:id,parent_email:parent.email,parent_name:parent.name||'',student_id:studentId,class:className,category:category,subject:subject,message:message,status:'open',assigned_to:'',created_at:now,reply:'',replied_at:'',replied_by:'',updated_at:now,attachment_file_id:attachmentFileId,attachment_name:attachmentName,attachment_mime:attachmentMime};
+  headers.forEach(function(h,i){if(Object.prototype.hasOwnProperty.call(values,h))row[i]=values[h];});
+  sh.appendRow(row);
+  logAudit(parent.email, 'parentSubmitEnquiry', { enquiryId: id, category: category, studentId: studentId, className: className, hasAttachment:!!attachmentFileId });
+  try { ADMIN_EMAILS.forEach(function (addr) { MailApp.sendEmail({ to: addr, subject: '[GTMC] New parent enquiry', body: 'A parent has submitted an enquiry.\nReference: ' + id + '\nCategory: ' + category + '\nSubject: ' + subject + '\n\n' + message + (attachmentFileId?'\n\nA supporting image is available in the portal.':'') }); }); } catch (e) {}
   createNotification_('', 'admin', 'New parent enquiry', 'A parent enquiry is awaiting review.', 'parent_enquiry', 'enquiry:' + id, 'system');
-  return { success: true, id: id, status: 'open', createdAt: now.toISOString() };
+  return { success: true, id: id, status: 'open', createdAt: now.toISOString(), hasAttachment:!!attachmentFileId };
 }
 function parentGetEnquiries(p, token) {
   const parent = requireRole(token, ['parent']);
@@ -5623,7 +5649,9 @@ function parentGetEnquiries(p, token) {
 }
 function adminGetParentEnquiries(p, token) {
   requireRole(token, ['admin']);
-  let rows = sheetToObjects(getSheet('ParentEnquiries'));
+  const enquirySheet=getSheet('ParentEnquiries');
+  ensureHeaders(enquirySheet,['attachment_file_id','attachment_name','attachment_mime'],null,'ParentEnquiries');
+  let rows = sheetToObjects(enquirySheet);
   if (p.status) rows = rows.filter(function (r) { return String(r.status).toLowerCase() === String(p.status).toLowerCase(); });
   if (p.category) rows = rows.filter(function (r) { return String(r.category).toLowerCase() === String(p.category).toLowerCase(); });
   return rows.sort(function (a, b) { return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(); });
@@ -5651,6 +5679,75 @@ function adminReplyParentEnquiry(p, token) {
   throw new Error('Parent enquiry not found.');
 }
 
+
+/* ============ PARENT / CLASS-TEACHER WHATSAPP CENTRE ============ */
+function gtmcWhatsAppContactsSheet_(){
+  const ss=openSS();let sh=ss.getSheetByName('PortalWhatsAppContacts');
+  if(!sh)sh=ss.insertSheet('PortalWhatsAppContacts');
+  ensureHeaders(sh,['email','role','phone','updated_at'],null,'PortalWhatsAppContacts');
+  return sh;
+}
+function gtmcNormalizeWhatsApp_(value){
+  let digits=String(value||'').replace(/[^0-9]/g,'');
+  if(digits.length===11&&digits.charAt(0)==='0')digits='234'+digits.slice(1);
+  if(digits.length<10||digits.length>15)throw new Error('Enter a valid WhatsApp number with country code.');
+  return digits;
+}
+function gtmcSaveMyWhatsApp_(p,token){
+  const user=verifyToken(token),roles=roleList_(user);
+  const role=roles.indexOf('parent')>=0?'parent':roles.indexOf('class_teacher')>=0?'class_teacher':'';
+  if(!role)throw new Error('Only parent and class-teacher accounts can manage a WhatsApp number.');
+  const phone=gtmcNormalizeWhatsApp_(p.phone),sh=gtmcWhatsAppContactsSheet_(),rows=sh.getDataRange().getValues();
+  const headers=rows[0].map(function(h){return String(h||'').toLowerCase();});
+  const emailCol=headers.indexOf('email'),roleCol=headers.indexOf('role'),phoneCol=headers.indexOf('phone'),updatedCol=headers.indexOf('updated_at');
+  for(let i=1;i<rows.length;i++){
+    if(String(rows[i][emailCol]).toLowerCase()===String(user.email).toLowerCase()&&String(rows[i][roleCol])===role){
+      sh.getRange(i+1,phoneCol+1).setValue(phone);sh.getRange(i+1,updatedCol+1).setValue(new Date());
+      logAudit(user.email,'saveWhatsAppNumber',{role:role});return {success:true,phone:phone};
+    }
+  }
+  sh.appendRow([user.email,role,phone,new Date()]);
+  logAudit(user.email,'saveWhatsAppNumber',{role:role});return {success:true,phone:phone};
+}
+function gtmcWhatsAppContactMap_(){
+  const out={};sheetToObjects(gtmcWhatsAppContactsSheet_()).forEach(function(r){out[String(r.email||'').toLowerCase()+'|'+String(r.role||'')]=String(r.phone||'');});return out;
+}
+function gtmcGetWhatsAppContext_(p,token){
+  const user=verifyToken(token),roles=roleList_(user),contacts=gtmcWhatsAppContactMap_();
+  if(roles.indexOf('parent')>=0){
+    const wards=parentGetWards(token),classes=Array.from(new Set(wards.map(function(w){return w.className;})));
+    const teachers=sheetToObjects(getSheet('Users')).filter(function(t){
+      return roleList_(t).indexOf('class_teacher')>=0&&classes.indexOf(String(t.class_teacher_class||'').trim())>=0&&(t.active===true||String(t.active).toLowerCase()==='true');
+    }).map(function(t){return {name:String(t.name||''),className:String(t.class_teacher_class||''),phone:contacts[String(t.email||'').toLowerCase()+'|class_teacher']||''};});
+    return {role:'parent',phone:contacts[String(user.email).toLowerCase()+'|parent']||'',wards:wards,teachers:teachers};
+  }
+  const teacher=requireRole(token,['class_teacher']),className=getAssignedTeacherClass_(teacher);
+  if(!className)throw new Error('No class has been assigned to your account. Contact the administrator.');
+  const links=sheetToObjects(getSheet('ParentLinks')).filter(function(l){return String(l.class)===className&&(l.active===true||String(l.active).toLowerCase()==='true');});
+  const accounts={};sheetToObjects(getSheet('ParentAccounts')).forEach(function(a){accounts[String(a.email||'').toLowerCase()]=a;});
+  const grouped={};
+  links.forEach(function(l){
+    const email=String(l.parent_email||'').toLowerCase();if(!email)return;
+    if(!grouped[email])grouped[email]={email:email,name:String((accounts[email]||{}).name||email),phone:contacts[email+'|parent']||'',wards:[]};
+    const st=portalFindStudent_(className,String(l.student_id));if(st&&grouped[email].wards.indexOf(st.name)<0)grouped[email].wards.push(st.name);
+  });
+  return {role:'class_teacher',phone:contacts[String(user.email).toLowerCase()+'|class_teacher']||'',className:className,parents:Object.keys(grouped).map(function(k){return grouped[k];})};
+}
+function gtmcAdminGetWhatsAppDirectory_(p,token){
+  requireRole(token,['admin']);const contacts=gtmcWhatsAppContactMap_(),out=[];
+  sheetToObjects(getSheet('ParentAccounts')).forEach(function(a){out.push({name:String(a.name||''),email:String(a.email||''),role:'parent',className:'',phone:contacts[String(a.email||'').toLowerCase()+'|parent']||'',active:a.active===true||String(a.active).toLowerCase()==='true'});});
+  sheetToObjects(getSheet('Users')).forEach(function(u){if(roleList_(u).indexOf('class_teacher')>=0)out.push({name:String(u.name||''),email:String(u.email||''),role:'class_teacher',className:String(u.class_teacher_class||''),phone:contacts[String(u.email||'').toLowerCase()+'|class_teacher']||'',active:u.active===true||String(u.active).toLowerCase()==='true'});});
+  return out;
+}
+function adminGetEnquiryAttachment_(p,token){
+  requireRole(token,['admin']);const id=String(p.id||'').trim();if(!id)throw new Error('Complaint ID is required.');
+  const sh=getSheet('ParentEnquiries');ensureHeaders(sh,['attachment_file_id','attachment_name','attachment_mime'],null,'ParentEnquiries');
+  const record=sheetToObjects(sh).find(function(r){return String(r.id)===id;});
+  if(!record||!record.attachment_file_id)throw new Error('No supporting image is attached to this complaint.');
+  const file=DriveApp.getFileById(String(record.attachment_file_id)),blob=file.getBlob(),mime=blob.getContentType();
+  if(['image/jpeg','image/png','image/webp'].indexOf(mime)<0)throw new Error('The stored attachment is not a supported image.');
+  return {fileName:String(record.attachment_name||file.getName()),mimeType:mime,dataUrl:'data:'+mime+';base64,'+Utilities.base64Encode(blob.getBytes())};
+}
 
 function recordResultDownload_(p,token){
   const user=verifyToken(token),roles=roleList_(user);
