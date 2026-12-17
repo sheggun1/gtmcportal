@@ -480,6 +480,116 @@ button.btn-loading:after{content:"";position:absolute;right:12px;top:50%;width:1
 @media(min-width:700px){#gtmcInstallPrompt{right:22px;left:auto;bottom:22px}}
 @media(prefers-reduced-motion:reduce){#gtmcInstallPrompt.gtmc-install-show{animation:none}}
 </style>
+<style id="gtmc-executive-theme">
+/* GTMC EXECUTIVE NAVY & GOLD — presentation-only refresh.
+   Deliberately CSS-only: existing IDs, DOM, event handlers, API calls,
+   permissions, storage, and workflows remain untouched. */
+:root{
+  --bg:#f3f6fb;
+  --surface:#ffffff;
+  --surface-2:#f7f9fd;
+  --ink:#172b45;
+  --muted:#667891;
+  --line:#e2e8f1;
+  --line-strong:#cbd5e1;
+  --brown:#12315b;
+  --brown-dark:#0b1f3b;
+  --brown-light:#1b477c;
+  --blue:#174b85;
+  --blue-dark:#102f58;
+  --gold:#c9a24a;
+  --gold-dark:#a77c25;
+  --gold-light:#f2e5c4;
+  --radius-sm:9px;
+  --radius:14px;
+  --radius-lg:19px;
+  --shadow-sm:0 2px 8px rgba(15,35,64,.045);
+  --shadow:0 7px 22px rgba(15,35,64,.065);
+  --shadow-lg:0 18px 46px rgba(9,28,55,.16);
+}
+body{background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
+button{border-radius:9px;font-weight:700;box-shadow:0 2px 5px rgba(12,39,74,.08);transition:background .18s,border-color .18s,box-shadow .18s,transform .08s}
+button:not(:disabled):hover{box-shadow:0 5px 13px rgba(12,39,74,.13)}
+button.sec{background:#fff;color:var(--blue);border:1px solid #d7e0ec;box-shadow:none}
+button.sec:hover{background:#f2f6fc;border-color:#aebfd4}
+input,select,textarea{border-radius:9px;border-color:#d5deea;background:#fff;min-height:39px}
+input:focus,select:focus,textarea:focus{border-color:#4775a9;box-shadow:0 0 0 3px rgba(23,75,133,.12)}
+label{color:#60728b;letter-spacing:.055em}
+.topbar{height:72px;padding:0 30px;background:rgba(255,255,255,.97);border-bottom:1px solid #e3e9f1;box-shadow:0 3px 14px rgba(12,32,58,.045)}
+.topbar .brand{gap:13px}
+.topbar .brand-logo{width:46px;height:46px;border-color:var(--gold);box-shadow:0 3px 10px rgba(16,47,88,.15)}
+.topbar .brand-text .name{color:#122d50;font-size:14px;letter-spacing:.025em}
+.topbar .brand-text .tag{color:#9a762d;font-size:9.5px;letter-spacing:.16em}
+.topbar .user .who .uname{color:#142d4d}
+.body-layout{grid-template-columns:258px minmax(0,1fr);gap:0;background:var(--bg)}
+.sidebar{background:linear-gradient(180deg,#102b50 0%,#0b1e38 100%);border:0;padding:23px 14px 26px;box-shadow:5px 0 18px rgba(9,27,52,.07);color:#eaf0f8}
+.sidebar .group{margin-bottom:25px}
+.sidebar .group-title{color:#aebed2;font-size:9.5px;letter-spacing:.16em;padding:0 13px 10px}
+.nav-item{color:#dbe5f2;border:1px solid transparent;border-radius:10px;padding:10px 13px;margin:3px 0;font-size:12.8px;font-weight:600;gap:11px;transition:background .16s,color .16s,border-color .16s}
+.nav-item:hover{background:rgba(255,255,255,.075);color:#fff}
+.nav-item.active{background:linear-gradient(100deg,rgba(201,162,74,.22),rgba(201,162,74,.09));color:#fff;border-color:rgba(220,184,104,.28);box-shadow:inset 3px 0 0 var(--gold)}
+.nav-item .dot{background:#7387a2}
+.nav-item.active .dot{background:#e0bd70}
+.nav-item .count-badge{background:#c64b50}
+main.content{padding:32px 36px 48px;max-width:100%;min-width:0}
+.page-head{margin-bottom:27px}
+.page-head h1{font-size:25px;color:#132f54;letter-spacing:-.035em;font-weight:800;margin-bottom:6px}
+.page-head p{font-size:13px;color:#718198}
+.card{border:1px solid #e4eaf2;border-radius:15px;padding:24px;background:#fff;box-shadow:var(--shadow-sm);margin-bottom:21px}
+.card h2{font-size:15px;color:#17365e;letter-spacing:-.01em}
+.card .sub{color:#718198;font-size:12.5px}
+.stat-card{padding:21px;border-top:0;border-left:4px solid var(--gold);box-shadow:var(--shadow)}
+.stat-number{font-size:32px;color:#163d6d}
+.grid{gap:17px}
+.table-wrap{border:1px solid #e1e8f0;border-radius:12px;box-shadow:0 2px 8px rgba(15,35,64,.035)}
+table{font-size:12.8px}
+th,td{padding:13px 14px;border-bottom-color:#e9eef4}
+th{background:#f3f6fb;color:#29486f;font-size:10px;letter-spacing:.075em}
+tr:hover td{background:#f8fafd}
+.portal-note{background:#f1f6fd;border-color:#d6e3f3;color:#244d7c;border-radius:10px;padding:14px 16px}
+.ann-card{background:#fffaf0;border:1px solid #ead9ae;border-radius:11px;padding:15px 17px}
+.toast{border-radius:11px;box-shadow:0 12px 30px rgba(8,26,49,.2)}
+.login-wrap{background:
+  radial-gradient(circle at 12% 15%,rgba(201,162,74,.22),transparent 34%),
+  linear-gradient(135deg,#0a1c34 0%,#12345e 55%,#08172b 100%)}
+.login-wrap::before{background:linear-gradient(120deg,rgba(5,17,34,.38),rgba(7,25,48,.68))}
+.login-card{max-width:460px;border:1px solid rgba(255,255,255,.65);border-top:5px solid var(--gold);border-radius:20px;padding:42px 40px 34px;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+.login-logo{box-shadow:0 8px 24px rgba(13,39,71,.22)}
+.login-card h1{color:#17365e;font-size:20px}
+.login-card .motto{color:#9b762e}
+.login-card button.primary-btn{background:linear-gradient(110deg,#173f70,#0e2a4d);border-radius:10px}
+.login-card button.primary-btn:hover{background:linear-gradient(110deg,#0e2a4d,#081c35)}
+.login-footer .credit{color:#9b762e}
+.template-preview{border-radius:12px;box-shadow:var(--shadow-sm)}
+.check{border-radius:9px;background:#f7f9fc}
+@media(max-width:1100px){
+  .body-layout{grid-template-columns:220px minmax(0,1fr)}
+  main.content{padding:26px 24px 40px}
+}
+@media(max-width:900px){
+  .body-layout{grid-template-columns:1fr}
+  .sidebar{background:linear-gradient(90deg,#102b50,#0b1e38);padding:10px 12px;box-shadow:0 4px 12px rgba(9,27,52,.08);border:0}
+  .sidebar .group{gap:5px}
+  .nav-item{color:#e5edf7;border-radius:9px}
+  .nav-item.active{box-shadow:inset 0 -3px 0 var(--gold);border-color:rgba(220,184,104,.25)}
+  .nav-item:hover{background:rgba(255,255,255,.1)}
+}
+@media(max-width:640px){
+  .topbar{height:62px;padding:0 13px}
+  .topbar .brand-logo{width:38px;height:38px}
+  main.content{padding:20px 14px 32px}
+  .page-head{margin-bottom:20px}
+  .page-head h1{font-size:21px}
+  .card{padding:17px;border-radius:13px;margin-bottom:15px}
+  .grid{gap:12px}
+  .login-card{padding:32px 22px 27px;border-radius:17px}
+  .table-wrap{overflow-x:auto}
+}
+@media print{
+  .sidebar{background:#fff!important;box-shadow:none!important}
+  .card{box-shadow:none}
+}
+</style>
 </head>
 <body>
 
@@ -6787,114 +6897,6 @@ body.gtmc-dark td{border-color:#31445d}
 body.gtmc-dark .gtmc-kpi,body.gtmc-dark .stat-box{background:#1d2d43;color:#e6eef8;border-color:#31445d}
 @media(max-width:650px){#gtmcInsights .gtmc-chart-row{grid-template-columns:85px 1fr 45px;gap:6px}}
 @media print{#gtmcInsights .gtmc-tools,#gtmcParentInsights .gtmc-tools{display:none!important}}
-/* GTMC EXECUTIVE NAVY & GOLD — presentation-only refresh.
-   Deliberately CSS-only: existing IDs, DOM, event handlers, API calls,
-   permissions, storage, and workflows remain untouched. */
-:root{
-  --bg:#f3f6fb;
-  --surface:#ffffff;
-  --surface-2:#f7f9fd;
-  --ink:#172b45;
-  --muted:#667891;
-  --line:#e2e8f1;
-  --line-strong:#cbd5e1;
-  --brown:#12315b;
-  --brown-dark:#0b1f3b;
-  --brown-light:#1b477c;
-  --blue:#174b85;
-  --blue-dark:#102f58;
-  --gold:#c9a24a;
-  --gold-dark:#a77c25;
-  --gold-light:#f2e5c4;
-  --radius-sm:9px;
-  --radius:14px;
-  --radius-lg:19px;
-  --shadow-sm:0 2px 8px rgba(15,35,64,.045);
-  --shadow:0 7px 22px rgba(15,35,64,.065);
-  --shadow-lg:0 18px 46px rgba(9,28,55,.16);
-}
-body{background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
-button{border-radius:9px;font-weight:700;box-shadow:0 2px 5px rgba(12,39,74,.08);transition:background .18s,border-color .18s,box-shadow .18s,transform .08s}
-button:not(:disabled):hover{box-shadow:0 5px 13px rgba(12,39,74,.13)}
-button.sec{background:#fff;color:var(--blue);border:1px solid #d7e0ec;box-shadow:none}
-button.sec:hover{background:#f2f6fc;border-color:#aebfd4}
-input,select,textarea{border-radius:9px;border-color:#d5deea;background:#fff;min-height:39px}
-input:focus,select:focus,textarea:focus{border-color:#4775a9;box-shadow:0 0 0 3px rgba(23,75,133,.12)}
-label{color:#60728b;letter-spacing:.055em}
-.topbar{height:72px;padding:0 30px;background:rgba(255,255,255,.97);border-bottom:1px solid #e3e9f1;box-shadow:0 3px 14px rgba(12,32,58,.045)}
-.topbar .brand{gap:13px}
-.topbar .brand-logo{width:46px;height:46px;border-color:var(--gold);box-shadow:0 3px 10px rgba(16,47,88,.15)}
-.topbar .brand-text .name{color:#122d50;font-size:14px;letter-spacing:.025em}
-.topbar .brand-text .tag{color:#9a762d;font-size:9.5px;letter-spacing:.16em}
-.topbar .user .who .uname{color:#142d4d}
-.body-layout{grid-template-columns:258px minmax(0,1fr);gap:0;background:var(--bg)}
-.sidebar{background:linear-gradient(180deg,#102b50 0%,#0b1e38 100%);border:0;padding:23px 14px 26px;box-shadow:5px 0 18px rgba(9,27,52,.07);color:#eaf0f8}
-.sidebar .group{margin-bottom:25px}
-.sidebar .group-title{color:#aebed2;font-size:9.5px;letter-spacing:.16em;padding:0 13px 10px}
-.nav-item{color:#dbe5f2;border:1px solid transparent;border-radius:10px;padding:10px 13px;margin:3px 0;font-size:12.8px;font-weight:600;gap:11px;transition:background .16s,color .16s,border-color .16s}
-.nav-item:hover{background:rgba(255,255,255,.075);color:#fff}
-.nav-item.active{background:linear-gradient(100deg,rgba(201,162,74,.22),rgba(201,162,74,.09));color:#fff;border-color:rgba(220,184,104,.28);box-shadow:inset 3px 0 0 var(--gold)}
-.nav-item .dot{background:#7387a2}
-.nav-item.active .dot{background:#e0bd70}
-.nav-item .count-badge{background:#c64b50}
-main.content{padding:32px 36px 48px;max-width:100%;min-width:0}
-.page-head{margin-bottom:27px}
-.page-head h1{font-size:25px;color:#132f54;letter-spacing:-.035em;font-weight:800;margin-bottom:6px}
-.page-head p{font-size:13px;color:#718198}
-.card{border:1px solid #e4eaf2;border-radius:15px;padding:24px;background:#fff;box-shadow:var(--shadow-sm);margin-bottom:21px}
-.card h2{font-size:15px;color:#17365e;letter-spacing:-.01em}
-.card .sub{color:#718198;font-size:12.5px}
-.stat-card{padding:21px;border-top:0;border-left:4px solid var(--gold);box-shadow:var(--shadow)}
-.stat-number{font-size:32px;color:#163d6d}
-.grid{gap:17px}
-.table-wrap{border:1px solid #e1e8f0;border-radius:12px;box-shadow:0 2px 8px rgba(15,35,64,.035)}
-table{font-size:12.8px}
-th,td{padding:13px 14px;border-bottom-color:#e9eef4}
-th{background:#f3f6fb;color:#29486f;font-size:10px;letter-spacing:.075em}
-tr:hover td{background:#f8fafd}
-.portal-note{background:#f1f6fd;border-color:#d6e3f3;color:#244d7c;border-radius:10px;padding:14px 16px}
-.ann-card{background:#fffaf0;border:1px solid #ead9ae;border-radius:11px;padding:15px 17px}
-.toast{border-radius:11px;box-shadow:0 12px 30px rgba(8,26,49,.2)}
-.login-wrap{background:
-  radial-gradient(circle at 12% 15%,rgba(201,162,74,.22),transparent 34%),
-  linear-gradient(135deg,#0a1c34 0%,#12345e 55%,#08172b 100%)}
-.login-wrap::before{background:linear-gradient(120deg,rgba(5,17,34,.38),rgba(7,25,48,.68))}
-.login-card{max-width:460px;border:1px solid rgba(255,255,255,.65);border-top:5px solid var(--gold);border-radius:20px;padding:42px 40px 34px;box-shadow:0 24px 70px rgba(0,0,0,.3)}
-.login-logo{box-shadow:0 8px 24px rgba(13,39,71,.22)}
-.login-card h1{color:#17365e;font-size:20px}
-.login-card .motto{color:#9b762e}
-.login-card button.primary-btn{background:linear-gradient(110deg,#173f70,#0e2a4d);border-radius:10px}
-.login-card button.primary-btn:hover{background:linear-gradient(110deg,#0e2a4d,#081c35)}
-.login-footer .credit{color:#9b762e}
-.template-preview{border-radius:12px;box-shadow:var(--shadow-sm)}
-.check{border-radius:9px;background:#f7f9fc}
-@media(max-width:1100px){
-  .body-layout{grid-template-columns:220px minmax(0,1fr)}
-  main.content{padding:26px 24px 40px}
-}
-@media(max-width:900px){
-  .body-layout{grid-template-columns:1fr}
-  .sidebar{background:linear-gradient(90deg,#102b50,#0b1e38);padding:10px 12px;box-shadow:0 4px 12px rgba(9,27,52,.08);border:0}
-  .sidebar .group{gap:5px}
-  .nav-item{color:#e5edf7;border-radius:9px}
-  .nav-item.active{box-shadow:inset 0 -3px 0 var(--gold);border-color:rgba(220,184,104,.25)}
-  .nav-item:hover{background:rgba(255,255,255,.1)}
-}
-@media(max-width:640px){
-  .topbar{height:62px;padding:0 13px}
-  .topbar .brand-logo{width:38px;height:38px}
-  main.content{padding:20px 14px 32px}
-  .page-head{margin-bottom:20px}
-  .page-head h1{font-size:21px}
-  .card{padding:17px;border-radius:13px;margin-bottom:15px}
-  .grid{gap:12px}
-  .login-card{padding:32px 22px 27px;border-radius:17px}
-  .table-wrap{overflow-x:auto}
-}
-@media print{
-  .sidebar{background:#fff!important;box-shadow:none!important}
-  .card{box-shadow:none}
-}
 </style>
 <script id="gtmc-advanced-suite">
 (function(){
