@@ -833,6 +833,9 @@ function assignNavOnload(tabId, handlerName) {
   if (navItem) navItem.dataset.onload = handlerName;
 }
 
+function gtmcNavIcon_(label,id){const k=(String(id||'')+' '+String(label||'')).toLowerCase();if(/fee|finance|payment|receipt|wallet/.test(k))return '💳';if(/dashboard|overview|home/.test(k))return '▦';if(/student|child|ward|class roster/.test(k))return '🎓';if(/teacher|staff|profile|account/.test(k))return '👤';if(/result|report|performance|grade/.test(k))return '📊';if(/score|assessment|exam|submission/.test(k))return '📝';if(/attendance|calendar|timetable/.test(k))return '📅';if(/complaint|support|message|chat/.test(k))return '💬';if(/announcement|notice|notification/.test(k))return '📢';if(/assignment|lesson|subject|library|resource/.test(k))return '📚';if(/setting|configuration|password/.test(k))return '⚙️';if(/audit|log|activity/.test(k))return '📋';return '◆';}
+function gtmcDecorateNav_(){const sidebar=q('sidebar');if(!sidebar)return;sidebar.querySelectorAll('.nav-item').forEach(n=>{if(n.querySelector('.gtmc-nav-icon'))return;const label=n.querySelector('span:not(.dot):not(.count-badge)')?.textContent||n.textContent||'';const icon=document.createElement('span');icon.className='gtmc-nav-icon';icon.setAttribute('aria-hidden','true');icon.textContent=gtmcNavIcon_(label,n.dataset.tab);n.insertBefore(icon,n.firstChild);});}
+function gtmcUpdateTopTabs_(tabId){const sidebar=q('sidebar'),main=q('main');if(!sidebar||!main)return;let strip=q('gtmcSectionTabs');if(!strip){strip=document.createElement('div');strip.id='gtmcSectionTabs';strip.className='gtmc-section-tabs';main.insertBefore(strip,main.firstChild);}const active=sidebar.querySelector('.nav-item[data-tab="'+tabId+'"]');const group=active?.closest('.group');const siblings=group?[...group.querySelectorAll('.nav-item[data-tab]')]:[];if(siblings.length<2){strip.innerHTML='';strip.style.display='none';return;}strip.style.display='flex';strip.innerHTML=siblings.map(n=>{const id=n.dataset.tab,label=n.querySelector('span:not(.dot):not(.gtmc-nav-icon):not(.count-badge)')?.textContent||n.textContent.trim();return '<button type="button" class="gtmc-section-tab'+(id===tabId?' active':'')+'" onclick="setNav('+JSON.stringify(id)+')">'+esc(label)+'</button>';}).join('');}
 function buildNav(items, defaultTab) {
   if (!items.some(g => (g.tabs || []).some(t => t.id === 'library'))) items.push({ title: 'Resources', tabs: [{ id: 'library', label: 'e-Library' }] });
   const main = q('main');
@@ -847,23 +850,17 @@ function buildNav(items, defaultTab) {
   sidebar.innerHTML = items.map(g => `
     <div class="group">
       ${g.title ? `<div class="group-title">${esc(g.title)}</div>` : ''}
-      ${g.tabs.map(t => `<div class="nav-item" data-tab="${t.id}" onclick="setNav('${t.id}')">
-        <span class="dot"></span><span>${esc(t.label)}</span>
-        ${t.badge ? `<span class="count-badge">${t.badge}</span>` : ''}
-      </div>`).join('')}
+      ${g.tabs.map(t => `<div class="nav-item" data-tab="${t.id}" onclick="setNav('${t.id}')"><span class="dot"></span><span>${esc(t.label)}</span>${t.badge ? `<span class="count-badge">${t.badge}</span>` : ''}</div>`).join('')}
     </div>`).join('');
-  const libNav = document.querySelector('.nav-item[data-tab="library"]');
-  if (libNav) libNav.dataset.onload = 'loadLibrary';
-  setNav(defaultTab);
-  gtmcLoadBulkUnlockClasses();
-  gtmcBulkUnlockScopeChanged();
+  const libNav = document.querySelector('.nav-item[data-tab="library"]');if (libNav) libNav.dataset.onload = 'loadLibrary';
+  gtmcDecorateNav_();setNav(defaultTab);gtmcLoadBulkUnlockClasses();gtmcBulkUnlockScopeChanged();
 }
 function setNav(tabId) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabId));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tabId));
   if(typeof gtmcTrackPortalAction_==='function')gtmcTrackPortalAction_('navigation',tabId,'nav','');
-  const nav = document.querySelector('.nav-item[data-tab="' + tabId + '"]');
-  if (nav && nav.dataset.onload) try { window[nav.dataset.onload](); } catch (e) {}
+  gtmcDecorateNav_();gtmcUpdateTopTabs_(tabId);
+  const nav = document.querySelector('.nav-item[data-tab="' + tabId + '"]');if (nav && nav.dataset.onload) try { window[nav.dataset.onload](); } catch (e) {}
 }
 
 /* ============================================================
@@ -5153,15 +5150,15 @@ async function renderParent() {
     </div>`;
 
   buildNav([
-    { title: 'Results', tabs: [
+    { title: 'School Fees', tabs: [
+      { id: 'fees', label: 'School Fees' },
+    ]},
+    { title: 'Academics & Support', tabs: [
       { id: 'report', label: 'Report Card' },
       { id: 'announcements', label: 'Announcements' },
       { id: 'chat', label: 'Ask Assistant' },
       { id: 'testPerformance', label: 'Test Performance' },
       { id: 'resultComplaints', label: 'Result Error Complaints' },
-    ]},
-    { title: 'Finance', tabs: [
-      { id: 'fees', label: 'My Child’s Fees' },
     ]},
   ], 'testPerformance');
 
@@ -7317,6 +7314,16 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
  #appView .page-head h1,#appView .page-head p{color:#111!important}
  #appView .card{box-shadow:none!important}
 }
+
+/* Unified icon sidebar and contextual top tabs */
+#appView .sidebar .nav-item{display:flex!important;align-items:center!important;gap:10px!important}
+#appView .gtmc-nav-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 25px;width:25px;height:25px;border-radius:8px;background:rgba(255,255,255,.09);font-size:14px;line-height:1}
+#appView .nav-item.active .gtmc-nav-icon{background:rgba(210,173,91,.2)}
+#appView .gtmc-section-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 20px;padding:11px 13px;background:#fff;border:1px solid var(--gtmc-line);border-radius:14px;box-shadow:0 4px 14px rgba(16,43,80,.045)}
+#appView .gtmc-section-tab{appearance:none;border:1px solid transparent!important;background:#f1f5fa!important;color:#425872!important;border-radius:9px!important;padding:10px 15px!important;font-size:12px!important;font-weight:700!important;cursor:pointer}
+#appView .gtmc-section-tab:hover{background:#e6eef8!important;color:var(--gtmc-blue)!important}
+#appView .gtmc-section-tab.active{background:var(--gtmc-blue)!important;color:#fff!important;border-color:var(--gtmc-blue)!important;box-shadow:0 4px 10px rgba(23,96,168,.18)}
+@media(max-width:760px){#appView .body-layout{grid-template-columns:minmax(0,1fr)!important}#appView .sidebar{display:flex!important;gap:7px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;padding:10px!important;border-right:0!important;border-bottom:1px solid #244365!important;scrollbar-width:thin}#appView .sidebar .group{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;flex:0 0 auto!important}#appView .sidebar .group-title{display:none!important}#appView .sidebar .nav-item{flex:0 0 auto!important;min-height:40px!important;margin:0!important;padding:7px 10px!important}#appView .sidebar .nav-item .gtmc-nav-icon{flex-basis:21px;width:21px;height:21px}#appView main.content{padding:15px!important}#appView .gtmc-section-tabs{overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important}#appView .gtmc-section-tab{flex:0 0 auto!important}}
 </style>
 </body>
 </html>
