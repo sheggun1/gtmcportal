@@ -886,6 +886,7 @@ function gtmcPrepareSectionHeader_(panel) {
     const open=head.getAttribute('aria-expanded')!=='true';
     head.setAttribute('aria-expanded',String(open));
     content.hidden=!open;
+    if(open){content.style.animation='none';void content.offsetHeight;content.style.animation='';}
   });
   panel.appendChild(head);panel.appendChild(content);
 }
@@ -7500,16 +7501,23 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
 
 
 /* Colourful, expandable section headers — content remains open by default. */
-.gtmc-section-toggle{width:100%;display:flex;align-items:center;gap:15px;text-align:left;white-space:normal;margin:0 0 20px;padding:17px 20px;border:1px solid rgba(255,255,255,.5);border-radius:16px;color:#fff;background:linear-gradient(112deg,#0756a8 0%,#1675c9 52%,#4b8fe0 100%);box-shadow:0 9px 22px rgba(7,86,168,.16);cursor:pointer}
-.gtmc-section-toggle:hover{background:linear-gradient(112deg,#06488f 0%,#1268b6 52%,#397fd0 100%)}
-.gtmc-section-toggle-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);font-size:25px}
-.gtmc-section-toggle-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
-.gtmc-section-toggle-copy strong{font-size:17px;line-height:1.3;font-weight:800;color:#fff}
-.gtmc-section-toggle-copy small{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.85)}
-.gtmc-section-toggle-chevron{font-size:25px;line-height:1;color:#fff;transition:transform .18s}
+/* Premium expandable section cards with a restrained shimmer and smooth reveal. */
+.gtmc-section-toggle{position:relative;isolation:isolate;overflow:hidden;width:100%;display:flex;align-items:center;gap:15px;text-align:left;white-space:normal;margin:0 0 20px;padding:17px 20px;border:1px solid rgba(255,255,255,.55);border-radius:18px;color:#fff;background:linear-gradient(112deg,#062e63 0%,#0756a8 48%,#3987d5 100%);box-shadow:0 10px 26px rgba(7,56,112,.17);cursor:pointer;transition:transform .22s ease,box-shadow .22s ease,filter .22s ease}
+.gtmc-section-toggle:before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.16) 43%,transparent 62%);transform:translateX(-120%);animation:gtmcSectionShimmer 6s ease-in-out infinite}
+.gtmc-section-toggle:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(7,56,112,.23);filter:saturate(1.08)}
+.gtmc-section-toggle:focus-visible{outline:3px solid #e7b84b;outline-offset:3px}
+.gtmc-section-toggle-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:15px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.28);font-size:25px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.gtmc-section-toggle-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.gtmc-section-toggle-copy strong{font-size:17px;line-height:1.3;font-weight:800;letter-spacing:.1px;color:#fff}
+.gtmc-section-toggle-copy small{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.86)}
+.gtmc-section-toggle-chevron{font-size:25px;line-height:1;color:#fff;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .gtmc-section-toggle[aria-expanded="false"] .gtmc-section-toggle-chevron{transform:rotate(-90deg)}
+.gtmc-section-content{transform-origin:top center;animation:gtmcSectionReveal .32s cubic-bezier(.2,.8,.2,1) both}
 .gtmc-section-content[hidden]{display:none!important}
-@media(max-width:760px){.gtmc-section-toggle{padding:14px;gap:11px;margin-bottom:15px}.gtmc-section-toggle-icon{width:42px;height:42px;flex-basis:42px;font-size:22px}.gtmc-section-toggle-copy strong{font-size:15px}.gtmc-section-toggle-copy small{font-size:10.5px}}
+@keyframes gtmcSectionShimmer{0%,65%,100%{transform:translateX(-120%)}82%{transform:translateX(120%)}}
+@keyframes gtmcSectionReveal{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.gtmc-section-toggle{padding:14px;gap:11px;margin-bottom:15px;border-radius:15px}.gtmc-section-toggle-icon{width:42px;height:42px;flex-basis:42px;font-size:22px}.gtmc-section-toggle-copy strong{font-size:15px}.gtmc-section-toggle-copy small{font-size:10.5px}}
+@media(prefers-reduced-motion:reduce){.gtmc-section-toggle,.gtmc-section-toggle:before,.gtmc-section-toggle-chevron,.gtmc-section-content{animation:none!important;transition:none!important}}
 
 /* Personalised parent welcome banner */
 .gtmc-parent-welcome{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:18px;margin:0 0 22px;padding:clamp(20px,3vw,30px);border:1px solid rgba(255,255,255,.35);border-radius:20px;background:linear-gradient(112deg,#062e63 0%,#0756a8 55%,#3987d5 100%);color:#fff;box-shadow:0 12px 28px rgba(7,86,168,.16)}
