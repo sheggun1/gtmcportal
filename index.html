@@ -5261,6 +5261,14 @@ async function renderParent() {
           <div id="pFeeTopAmount" class="gtmc-fee-summary-amount-value">Loading fee…</div>
           <div class="gtmc-fee-summary-amount-note">For the selected child and term</div>
         </div>
+        <div class="gtmc-fee-summary-bus">
+          <div class="gtmc-fee-summary-bus-head"><span aria-hidden="true">🚌</span><div><strong>Optional Bus Fee</strong><small>Not compulsory · Pay only for a route you select</small></div></div>
+          <div class="gtmc-fee-summary-bus-routes">
+            <div><span>Long Route</span><strong id="pFeeTopLongBus">Loading…</strong></div>
+            <div><span>Short Route</span><strong id="pFeeTopShortBus">Loading…</strong></div>
+          </div>
+          <div class="gtmc-fee-summary-bus-total">Selected optional bus fee: <strong id="pFeeTopBusTotal">Not selected</strong></div>
+        </div>
       </div>
       <div class="gtmc-fee-controls">
         <div class="gtmc-fee-controls-heading"><span class="gtmc-fee-icon" aria-hidden="true">⚙️</span><div><h2>My Child’s Fees</h2><p>View the fee breakdown, payments and outstanding balance for your linked child only.</p></div></div>
@@ -5430,6 +5438,9 @@ async function parentLoadBusRoutes(ward,academicYear,term) {
     const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
     q('pLongRouteAmount').textContent=data.longRoute.amount>0?money(data.longRoute.amount):'Not configured by the school yet';
     q('pShortRouteAmount').textContent=data.shortRoute.amount>0?money(data.shortRoute.amount):'Not configured by the school yet';
+    const topLong=q('pFeeTopLongBus'),topShort=q('pFeeTopShortBus');
+    if(topLong)topLong.textContent=data.longRoute.amount>0?money(data.longRoute.amount):'Not configured';
+    if(topShort)topShort.textContent=data.shortRoute.amount>0?money(data.shortRoute.amount):'Not configured';
     q('pLongRoute').disabled=!(Number(data.longRoute.amount)>0);q('pShortRoute').disabled=!(Number(data.shortRoute.amount)>0);
     q('pLongRoutePanel').style.opacity=q('pLongRoute').disabled?'.55':'1';q('pShortRoutePanel').style.opacity=q('pShortRoute').disabled?'.55':'1';
     parentUpdateBusRouteSummary();
@@ -5442,6 +5453,8 @@ function parentUpdateBusRouteSummary() {
   if(q('pLongRoute').checked)chosen.push('Long Route — '+money(amounts.long));
   if(q('pShortRoute').checked)chosen.push('Short Route — '+money(amounts.short));
   q('pBusRouteSummary').textContent=chosen.length?'Selected Routes: '+chosen.join(' | '):'No bus route selected. Bus transportation is optional.';
+  const topTotal=q('pFeeTopBusTotal');
+  if(topTotal)topTotal.textContent=chosen.length?money((q('pLongRoute').checked?Number(amounts.long)||0:0)+(q('pShortRoute').checked?Number(amounts.short)||0:0)):'Not selected';
 }
 async function parentSaveBusRouteChoice() {
   if(window.__PARENT_BUS_ROUTE_LOADING)return;
@@ -7759,12 +7772,31 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
 #appView #pFeeTopBanner .gtmc-fee-summary-amount-note{
   margin-top:9px;color:#d9edff;font-size:11px;font-weight:600
 }
+#appView #pFeeTopBanner .gtmc-fee-summary-bus{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.6fr) minmax(180px,.8fr);
+  align-items:center;gap:14px;padding:13px 15px;border:1px solid #a8e2d8;border-left:5px solid #078b83;
+  border-radius:13px;background:linear-gradient(100deg,#e1f7f2,#f1fbf9);color:#164b49
+}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-head{display:flex;align-items:center;gap:10px}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-head>span{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#c9eee6;font-size:19px}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-head strong{display:block;font-size:13px;font-weight:900;color:#086c65}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-head small{display:block;margin-top:2px;font-size:10px;color:#527873}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-routes>div{padding:8px 10px;border:1px solid #c1e8df;border-radius:9px;background:rgba(255,255,255,.75)}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-routes span{display:block;font-size:10px;color:#527873;font-weight:700}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-routes strong{display:block;margin-top:3px;font-size:12px;color:#086c65;overflow-wrap:anywhere}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-total{padding:9px 11px;border-radius:9px;background:#087b73;color:#fff;font-size:10px;font-weight:750}
+#appView #pFeeTopBanner .gtmc-fee-summary-bus-total strong{display:block;margin-top:3px;font-size:17px;color:#fff}
+@media(max-width:760px){
+ #appView #pFeeTopBanner .gtmc-fee-summary-bus{grid-template-columns:minmax(0,1fr);gap:9px}
+}
 @media(max-width:650px){
   #appView #pFeeTopBanner.gtmc-student-fee-summary{
     grid-template-columns:minmax(0,1fr)!important;gap:16px!important;
     min-height:0!important;padding:17px!important
   }
   #appView #pFeeTopBanner .gtmc-fee-summary-amount{padding:16px!important}
+  #appView #pFeeTopBanner .gtmc-fee-summary-bus{padding:11px!important}
   #appView #pFeeTopBanner .gtmc-fee-summary-title{font-size:22px}
 }
 </style>
