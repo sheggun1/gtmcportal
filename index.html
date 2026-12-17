@@ -5315,6 +5315,7 @@ async function renderParent() {
       <div id="pFeeStatementBox"><div class="empty">Choose a ward, academic year and term to view the fee statement.</div></div>
     </div>`;
 
+  gtmcInstallWhatsAppPanel_('parent');
   buildNav([
     { title: 'School Bill', tabs: [
       { id: 'fees', label: 'School Bill' },
@@ -5332,7 +5333,6 @@ async function renderParent() {
   assignNavOnload('announcements', 'parentLoadAnnouncements');
   assignNavOnload('testPerformance', 'parentLoadTestPerformance');
   assignNavOnload('resultComplaints', 'parentLoadResultComplaints');
-  gtmcInstallWhatsAppPanel_('parent');
   assignNavOnload('whatsappCentre', 'gtmcLoadWhatsAppCentre');
   assignNavOnload('fees', 'parentLoadFees');
 
@@ -5476,7 +5476,7 @@ async function parentSubmitResultComplaint(){
   const btn=document.querySelector('[data-panel="resultComplaints"] button[onclick="parentSubmitResultComplaint()"]');if(btn)btn.disabled=true;
   try{
     const image=window.__GTMC_COMPLAINT_IMAGE||{};
-    await api('parentSubmitEnquiry',{category:'Result Error',subject:subject,message:'Academic year: '+year+'\\nTerm: '+term+'\\nError type: '+type+'\\n\\nParent description:\\n'+message,studentId:ward.studentId,className:ward.className,attachmentDataUrl:image.dataUrl||'',attachmentName:image.fileName||''});
+    await api('parentSubmitEnquiry',{category:'Result Error',subject:subject,message:'Academic year: '+year+'\nTerm: '+term+'\nError type: '+type+'\n\nParent description:\n'+message,studentId:ward.studentId,className:ward.className,attachmentDataUrl:image.dataUrl||'',attachmentName:image.fileName||''});
     if(status)status.textContent='Your complaint has been submitted to the school.';
     q('pComplaintSubject').value='';q('pComplaintMessage').value='';parentRemoveComplaintImage();
     toast('Result complaint submitted.','ok');await parentLoadResultComplaints();
@@ -6328,14 +6328,14 @@ async function parentAsk() {
   const ward = (window.__WARDS || [])[Number(idx)];
   if (!ward) return toast('Ward selection is unavailable', 'err');
   const chat = q('pChat');
-  chat.innerHTML = `<div class="chat-message user"><strong>You:</strong>\\n${esc(question)}</div><div class="chat-message ai">Thinking…</div>`;
+  chat.innerHTML = `<div class="chat-message user"><strong>You:</strong>\n${esc(question)}</div><div class="chat-message ai">Thinking…</div>`;
   try {
     const resp = await api('parentAskResultAI', {
       className: ward.className, studentId: ward.studentId,
       generalMode: true, question
     });
-    chat.innerHTML = `<div class="chat-message user"><strong>You:</strong>\\n${esc(question)}</div>
-      <div class="chat-message ai"><strong>Assistant:</strong>\\n${esc(resp.answer)}</div>`;
+    chat.innerHTML = `<div class="chat-message user"><strong>You:</strong>\n${esc(question)}</div>
+      <div class="chat-message ai"><strong>Assistant:</strong>\n${esc(resp.answer)}</div>`;
     q('pQuestion').value = '';
   } catch (e) { chat.innerHTML = `<div class="chat-message ai">${esc(e.message)}</div>`; }
 }
