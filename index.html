@@ -7200,49 +7200,121 @@ function printSubjectEnrolmentReport() {
 </script>
 
 <style id="gtmc-executive-theme-final">
-/* Final cascade layer: loaded after every legacy and modular stylesheet. */
+/* GTMC unified school experience — presentation layer only. */
 :root{
- --bg:#f3f6fb;--surface:#fff;--surface-2:#f7f9fd;--ink:#172b45;--muted:#667891;
- --line:#e2e8f1;--line-strong:#cbd5e1;--brown:#12315b;--brown-dark:#0b1f3b;
- --brown-light:#1b477c;--blue:#174b85;--blue-dark:#102f58;
- --gold:#c9a24a;--gold-dark:#a77c25;--gold-light:#f2e5c4;
- --radius-sm:9px;--radius:14px;--radius-lg:19px;
- --shadow-sm:0 2px 8px rgba(15,35,64,.045);--shadow:0 7px 22px rgba(15,35,64,.065);
- --shadow-lg:0 18px 46px rgba(9,28,55,.16);
+ --gtmc-navy:#102b50;--gtmc-navy-deep:#091d36;--gtmc-blue:#1760a8;--gtmc-blue-bright:#2878c7;
+ --gtmc-gold:#d2ad5b;--gtmc-gold-soft:#f5ebd2;--gtmc-bg:#f3f6fb;--gtmc-white:#fff;
+ --gtmc-ink:#172b45;--gtmc-muted:#718096;--gtmc-line:#e3eaf3;
+ --gtmc-shadow:0 8px 24px rgba(16,43,80,.07);--gtmc-shadow-lg:0 16px 40px rgba(16,43,80,.13);
 }
-body,#appView{background:#f3f6fb!important;color:#172b45!important}
-#appView .topbar{background:#fff!important;border-bottom:2px solid #c9a24a!important;box-shadow:0 4px 18px rgba(9,28,55,.08)!important}
-#appView .topbar .brand-text .name{color:#12315b!important}
-#appView .body-layout{grid-template-columns:258px minmax(0,1fr)!important;background:#f3f6fb!important}
-#appView .sidebar{background:linear-gradient(180deg,#102b50 0%,#0b1e38 100%)!important;color:#f5f7fb!important;border-right:1px solid #263d5c!important;padding:22px 13px!important}
-#appView .sidebar .group-title{color:#c7d2e1!important}
-#appView .nav-item{color:#e8eef7!important;border:1px solid transparent!important;border-radius:9px!important;margin:3px 0!important;min-height:42px!important}
+html{background:var(--gtmc-bg)!important}
+body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-family:Inter,"Segoe UI",Arial,sans-serif!important}
+#appView{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important}
+#appView .topbar{
+ min-height:76px!important;padding:12px 26px!important;background:#fff!important;
+ border-bottom:1px solid var(--gtmc-line)!important;box-shadow:0 3px 16px rgba(16,43,80,.045)!important;
+ position:relative!important;z-index:5
+}
+#appView .brand{gap:13px!important}
+#appView .brand-logo{width:48px!important;height:48px!important;border-radius:15px!important;background:#fff!important;border:1px solid #e8edf4!important;box-shadow:0 3px 10px rgba(16,43,80,.08)!important;overflow:hidden}
+#appView .brand-logo img{width:100%!important;height:100%!important;object-fit:contain!important}
+#appView .brand-text .name{font-size:14px!important;letter-spacing:.075em!important;font-weight:850!important;color:var(--gtmc-navy)!important}
+#appView .brand-text .tag{font-size:11px!important;color:#9b7937!important;letter-spacing:.04em!important}
+#appView .user{gap:12px!important}
+#appView .user .who{text-align:right!important}
+#appView .user .uname{font-weight:750!important;color:var(--gtmc-navy)!important}
+#appView .user .urole{color:var(--gtmc-muted)!important}
+#appView .body-layout{grid-template-columns:252px minmax(0,1fr)!important;min-height:calc(100vh - 76px)!important;background:var(--gtmc-bg)!important}
+#appView .sidebar{
+ background:linear-gradient(180deg,var(--gtmc-navy) 0%,var(--gtmc-navy-deep) 100%)!important;
+ color:#eaf1fa!important;border-right:1px solid #1d3b60!important;padding:22px 14px!important;
+ box-shadow:5px 0 22px rgba(10,29,54,.045)!important
+}
+#appView .sidebar .group{margin-bottom:22px!important}
+#appView .sidebar .group-title{color:#9fb2ca!important;font-size:10px!important;font-weight:800!important;letter-spacing:.13em!important;text-transform:uppercase!important;padding:0 12px 9px!important}
+#appView .nav-item{color:#dce7f5!important;border:1px solid transparent!important;border-radius:10px!important;margin:3px 0!important;min-height:43px!important;padding:10px 12px!important;font-size:13px!important;font-weight:600!important;transition:background .18s ease,border-color .18s ease!important}
+#appView .nav-item .dot{background:#8095b0!important;width:7px!important;height:7px!important}
 #appView .nav-item:hover{background:rgba(255,255,255,.09)!important;color:#fff!important}
-#appView .nav-item.active{background:rgba(201,162,74,.16)!important;color:#f3d891!important;border-color:rgba(201,162,74,.36)!important;box-shadow:inset 3px 0 0 #c9a24a!important}
-#appView .nav-item .dot{background:#8495aa!important}
-#appView .nav-item.active .dot{background:#c9a24a!important}
-#appView main.content{background:#f3f6fb!important;padding:clamp(22px,2.4vw,34px)!important}
-#appView .page-head h1,#appView .panel .card h2{color:#12315b!important}
-#appView .panel .card,#appView .card{background:#fff!important;border:1px solid #e2e8f1!important;border-radius:14px!important;box-shadow:0 7px 22px rgba(15,35,64,.055)!important}
-#appView button:not(.sec):not(.secondary):not(.outline){background:#12315b!important;color:#fff!important;border-color:#12315b!important;border-radius:9px!important}
-#appView button:not(.sec):not(.secondary):not(.outline):hover{background:#0b1f3b!important}
-#appView button.sec,#appView button.secondary,#appView button.outline{background:#fff!important;color:#174b85!important;border:1px solid #cbd5e1!important}
-#appView input:focus,#appView select:focus,#appView textarea:focus{border-color:#4775a9!important;box-shadow:0 0 0 3px rgba(23,75,133,.12)!important}
-#loginView{background:linear-gradient(135deg,rgba(6,25,49,.76),rgba(16,43,80,.58),rgba(2,18,37,.78)),var(--login-bg-image,none) center/cover no-repeat!important}
-#loginView .login-card{border-top:5px solid #c9a24a!important;border-radius:19px!important;box-shadow:0 18px 46px rgba(9,28,55,.2)!important}
-#loginView .login-card h1{color:#12315b!important}
-#loginView .login-card .motto{color:#9b762e!important}
-#loginView .login-card button.primary-btn{background:linear-gradient(110deg,#173f70,#0e2a4d)!important}
-@media(max-width:900px){
- #appView .body-layout{grid-template-columns:1fr!important}
- #appView .sidebar{background:linear-gradient(90deg,#102b50,#0b1e38)!important;display:flex!important;overflow-x:auto!important}
+#appView .nav-item.active{background:linear-gradient(100deg,rgba(210,173,91,.22),rgba(210,173,91,.08))!important;color:#ffe5a7!important;border-color:rgba(210,173,91,.28)!important;box-shadow:inset 3px 0 0 var(--gtmc-gold)!important}
+#appView .nav-item.active .dot{background:var(--gtmc-gold)!important;box-shadow:0 0 0 3px rgba(210,173,91,.13)!important}
+#appView main.content{background:var(--gtmc-bg)!important;padding:clamp(20px,2.5vw,36px)!important;min-width:0!important}
+#appView .page-head{
+ position:relative!important;overflow:hidden!important;margin:0 0 22px!important;padding:25px 28px!important;
+ border-radius:18px!important;background:linear-gradient(112deg,#102b50 0%,#174b80 72%,#23649a 100%)!important;
+ color:#fff!important;box-shadow:var(--gtmc-shadow)!important;border:1px solid rgba(255,255,255,.08)!important
 }
-@media(max-width:640px){
- #appView main.content{padding:18px 14px 30px!important}
- #appView .card{padding:17px!important}
+#appView .page-head:after{content:"";position:absolute;width:220px;height:220px;right:-65px;top:-125px;border:1px solid rgba(210,173,91,.35);border-radius:50%;box-shadow:0 0 0 24px rgba(210,173,91,.055),0 0 0 50px rgba(255,255,255,.035);pointer-events:none}
+#appView .page-head h1{position:relative;z-index:1;color:#fff!important;font-size:clamp(21px,2vw,29px)!important;font-weight:800!important;letter-spacing:-.025em!important;margin:0 0 7px!important}
+#appView .page-head p{position:relative;z-index:1;color:#d7e5f5!important;font-size:13px!important;line-height:1.65!important;max-width:760px!important}
+#appView .panel{min-width:0!important}
+#appView .card,#appView .panel .card{
+ background:#fff!important;border:1px solid var(--gtmc-line)!important;border-radius:15px!important;
+ box-shadow:var(--gtmc-shadow)!important;padding:20px!important;margin-bottom:18px!important
+}
+#appView .card h2,#appView .panel .card h2{color:var(--gtmc-navy)!important;font-size:16px!important;font-weight:800!important;letter-spacing:-.01em!important;margin-bottom:8px!important}
+#appView .sub,#appView .card .sub{color:var(--gtmc-muted)!important;font-size:12px!important;line-height:1.6!important}
+#appView .stat-card{position:relative!important;overflow:hidden!important;min-height:112px!important;padding:19px 20px!important;border-radius:15px!important}
+#appView .stat-card:after{content:"";position:absolute;width:78px;height:78px;right:-24px;bottom:-31px;border-radius:50%;background:rgba(23,96,168,.07)!important;pointer-events:none}
+#appView .stat-card:nth-child(4n+1){background:linear-gradient(135deg,#fff,#f1f6ff)!important;border-top:3px solid #2878c7!important}
+#appView .stat-card:nth-child(4n+2){background:linear-gradient(135deg,#fff,#f1faf8)!important;border-top:3px solid #22a28b!important}
+#appView .stat-card:nth-child(4n+3){background:linear-gradient(135deg,#fff,#f7f3ff)!important;border-top:3px solid #8b70cf!important}
+#appView .stat-card:nth-child(4n+4){background:linear-gradient(135deg,#fff,#fff9ed)!important;border-top:3px solid var(--gtmc-gold)!important}
+#appView .stat-card .sub{font-weight:700!important;color:#63748b!important}
+#appView .stat-number{font-size:29px!important;line-height:1.2!important;font-weight:850!important;color:var(--gtmc-navy)!important;margin-top:10px!important;letter-spacing:-.04em!important}
+#appView .grid{gap:16px!important}
+#appView .grid.cols-4,#appView .grid.cols-3{align-items:stretch!important}
+#appView button{border-radius:9px!important;font-weight:700!important;transition:transform .15s ease,box-shadow .15s ease,background .15s ease!important}
+#appView button:not(.sec):not(.secondary):not(.outline){background:linear-gradient(110deg,#174b80,#102b50)!important;color:#fff!important;border:1px solid #174b80!important;box-shadow:0 3px 8px rgba(16,43,80,.12)!important}
+#appView button:not(.sec):not(.secondary):not(.outline):hover{filter:brightness(1.08)!important;transform:translateY(-1px)!important}
+#appView button.sec,#appView button.secondary,#appView button.outline{background:#fff!important;color:#174b80!important;border:1px solid #cbd7e5!important;box-shadow:none!important}
+#appView button.ok{background:#16836d!important;border-color:#16836d!important}
+#appView input,#appView select,#appView textarea{border:1px solid #d6e0ec!important;border-radius:9px!important;background:#fff!important;color:#24364d!important;min-height:40px!important}
+#appView input:focus,#appView select:focus,#appView textarea:focus{outline:none!important;border-color:#4a83bb!important;box-shadow:0 0 0 3px rgba(23,96,168,.12)!important}
+#appView label{color:#52657d!important;font-size:11px!important;font-weight:750!important;letter-spacing:.025em!important}
+#appView .table-wrap{border:1px solid var(--gtmc-line)!important;border-radius:12px!important;overflow:auto!important}
+#appView table{border-collapse:separate!important;border-spacing:0!important;width:100%!important}
+#appView table thead th{background:#edf3fa!important;color:#294866!important;font-size:11px!important;font-weight:800!important;text-transform:uppercase!important;letter-spacing:.035em!important;border-bottom:1px solid #dce6f0!important}
+#appView table th,#appView table td{padding:11px 12px!important;border-bottom:1px solid #edf1f6!important}
+#appView table tbody tr:nth-child(even){background:#f9fbfe!important}
+#appView table tbody tr:hover{background:#f0f6fd!important}
+#appView .portal-note{border-radius:10px!important}
+#appView .empty{border-radius:11px!important;background:#f7f9fc!important;color:#6b7d91!important;padding:20px!important}
+#loginView{background:linear-gradient(130deg,rgba(6,24,47,.78),rgba(16,43,80,.60),rgba(3,18,35,.82)),var(--login-bg-image,none) center/cover no-repeat!important}
+#loginView .login-card{border:1px solid rgba(255,255,255,.55)!important;border-top:5px solid var(--gtmc-gold)!important;border-radius:20px!important;box-shadow:var(--gtmc-shadow-lg)!important}
+#loginView .login-card h1{color:var(--gtmc-navy)!important}
+#loginView .login-card .motto{color:#9b7937!important}
+#loginView .login-card button.primary-btn{background:linear-gradient(110deg,#174b80,#102b50)!important;border-radius:10px!important}
+@media(max-width:1050px){
+ #appView .body-layout{grid-template-columns:220px minmax(0,1fr)!important}
+ #appView main.content{padding:22px 18px!important}
+}
+@media(max-width:760px){
+ #appView .topbar{padding:10px 14px!important;min-height:68px!important}
+ #appView .brand-logo{width:40px!important;height:40px!important}
+ #appView .brand-text .name{font-size:11px!important;max-width:190px!important}
+ #appView .user .who{display:none!important}
+ #appView .body-layout{display:block!important;min-height:calc(100vh - 68px)!important}
+ #appView .sidebar{display:flex!important;flex-direction:row!important;gap:5px!important;overflow-x:auto!important;white-space:nowrap!important;padding:9px 10px!important;background:linear-gradient(90deg,#102b50,#0b1e38)!important;position:sticky!important;top:0!important;z-index:4!important}
+ #appView .sidebar .group{display:flex!important;align-items:center!important;gap:5px!important;margin:0!important}
+ #appView .sidebar .group-title{display:none!important}
+ #appView .nav-item{display:inline-flex!important;flex:0 0 auto!important;min-height:36px!important;margin:0!important;padding:8px 10px!important;font-size:11px!important}
+ #appView main.content{padding:15px 12px 28px!important}
+ #appView .page-head{padding:20px 18px!important;margin-bottom:15px!important;border-radius:14px!important}
+ #appView .page-head h1{font-size:21px!important}
+ #appView .card,#appView .panel .card{padding:15px!important;margin-bottom:13px!important}
+ #appView .grid{gap:11px!important}
+ #appView .stat-number{font-size:25px!important}
+}
+@media(max-width:480px){
+ #appView .brand-text .name{max-width:150px!important;font-size:10px!important}
+ #appView .brand-text .tag{font-size:9px!important}
+ #appView .user button{padding:8px 9px!important;font-size:11px!important}
+ #appView .page-head:after{opacity:.5!important}
 }
 @media print{
  #appView .sidebar{background:#fff!important;box-shadow:none!important}
+ #appView .page-head{background:#fff!important;color:#111!important;box-shadow:none!important}
+ #appView .page-head h1,#appView .page-head p{color:#111!important}
  #appView .card{box-shadow:none!important}
 }
 </style>
