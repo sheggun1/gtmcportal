@@ -1713,7 +1713,7 @@ async function renderAdmin() {
     <div class="panel" data-panel="auditLogs">
       <div class="card">
         <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2>Parent &amp; Result Usage Summary</h2><p class="sub">Unique parent accounts, parents who downloaded PDFs, and accounts that successfully opened results.</p></div><button class="sec sm" onclick="loadPortalUsageReports()">Refresh Summary</button></div>
-        <div id="portalAudienceSummary" class="grid cols-4" style="margin-top:14px"><div class="portal-note">Load records to view usage counts.</div></div>
+        <div id="portalAudienceSummary" class="grid cols-4 gtmc-metric-grid" style="margin-top:14px"><div class="portal-note">Load records to view usage counts.</div></div>
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between;align-items:center"><div><h2>Result Viewing Records</h2><p class="sub">Accounts that successfully opened a published result, including the student and term viewed.</p></div><span id="portalResultViewCount" class="portal-note">Load records to view result views.</span></div>
@@ -3019,7 +3019,7 @@ async function loadPortalUsageReports(){
     const parentDownloaders=new Set(downloads.filter(r=>String(r.role||'').toLowerCase().split(',').map(x=>x.trim()).includes('parent')).map(r=>String(r.downloadedBy||'').trim().toLowerCase()).filter(Boolean));
     const resultViewers=new Set(resultViews.filter(r=>String(r.role||'').toLowerCase().split(',').map(x=>x.trim()).includes('parent')).map(r=>String(r.viewedBy||'').trim().toLowerCase()).filter(Boolean));
     const summary=q('portalAudienceSummary');
-    if(summary)summary.innerHTML='<div class="portal-note"><strong style="display:block;font-size:25px">'+parentEmails.size+'</strong>Unique parent accounts</div><div class="portal-note"><strong style="display:block;font-size:25px">'+parentDownloaders.size+'</strong>Parents who downloaded PDF</div><div class="portal-note"><strong style="display:block;font-size:25px">'+resultViewers.size+'</strong>Parents who opened results</div><div class="portal-note"><strong style="display:block;font-size:25px">'+resultViews.length+'</strong>Total result views</div>';
+    if(summary)summary.innerHTML='<div class="gtmc-metric-card gtmc-metric-blue"><span class="gtmc-metric-icon" aria-hidden="true">👥</span><strong class="gtmc-metric-value">'+parentEmails.size+'</strong><span class="gtmc-metric-label">Unique parent accounts</span></div><div class="gtmc-metric-card gtmc-metric-green"><span class="gtmc-metric-icon" aria-hidden="true">📄</span><strong class="gtmc-metric-value">'+parentDownloaders.size+'</strong><span class="gtmc-metric-label">Parents who downloaded PDF</span></div><div class="gtmc-metric-card gtmc-metric-purple"><span class="gtmc-metric-icon" aria-hidden="true">👁️</span><strong class="gtmc-metric-value">'+resultViewers.size+'</strong><span class="gtmc-metric-label">Parents who opened results</span></div><div class="gtmc-metric-card gtmc-metric-gold"><span class="gtmc-metric-icon" aria-hidden="true">📊</span><strong class="gtmc-metric-value">'+resultViews.length+'</strong><span class="gtmc-metric-label">Total result views</span></div>';
     const activityCount=q('portalActivityCount');if(activityCount)activityCount.textContent=activities.length+' recorded portal actions.';
     if(ab){
       const activityClasses=[...new Set(activities.flatMap(r=>(Array.isArray(r.classNames)&&r.classNames.length?r.classNames:['Unassigned / Staff']).map(c=>String(c||'').trim()||'Unassigned / Staff')))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
@@ -7519,6 +7519,21 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
 @media(max-width:760px){.gtmc-section-toggle{padding:14px;gap:11px;margin-bottom:15px;border-radius:15px}.gtmc-section-toggle-icon{width:42px;height:42px;flex-basis:42px;font-size:22px}.gtmc-section-toggle-copy strong{font-size:15px}.gtmc-section-toggle-copy small{font-size:10.5px}}
 @media(prefers-reduced-motion:reduce){.gtmc-section-toggle,.gtmc-section-toggle:before,.gtmc-section-toggle-chevron,.gtmc-section-content{animation:none!important;transition:none!important}}
 
+/* Admin portal usage figures — compact premium metric placeholders. */
+#portalAudienceSummary.gtmc-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+#portalAudienceSummary .gtmc-metric-card{position:relative;isolation:isolate;overflow:hidden;display:flex;min-width:0;min-height:142px;flex-direction:column;justify-content:center;gap:7px;padding:17px 18px;border:1px solid var(--metric-border,#d9e5f2);border-radius:17px;background:var(--metric-bg,#f1f6fd);box-shadow:0 7px 18px rgba(22,54,91,.07);transition:transform .2s ease,box-shadow .2s ease}
+#portalAudienceSummary .gtmc-metric-card:after{content:"";position:absolute;z-index:-1;width:112px;height:112px;right:-34px;top:-40px;border-radius:50%;background:var(--metric-orb,rgba(7,86,168,.08))}
+#portalAudienceSummary .gtmc-metric-card:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(22,54,91,.12)}
+#portalAudienceSummary .gtmc-metric-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:11px;background:rgba(255,255,255,.78);font-size:18px}
+#portalAudienceSummary .gtmc-metric-value{font-size:clamp(27px,3vw,35px);font-weight:900;line-height:1.05;letter-spacing:-.035em;color:var(--metric-ink,#124b91);font-variant-numeric:tabular-nums}
+#portalAudienceSummary .gtmc-metric-label{font-size:12px;line-height:1.4;font-weight:750;color:var(--metric-label,#49627e);overflow-wrap:anywhere}
+#portalAudienceSummary .gtmc-metric-blue{--metric-bg:#edf5ff;--metric-border:#d5e6fb;--metric-ink:#1459a6;--metric-label:#42658c;--metric-orb:rgba(20,89,166,.10)}
+#portalAudienceSummary .gtmc-metric-green{--metric-bg:#edfaf4;--metric-border:#d3efe1;--metric-ink:#08764d;--metric-label:#3e735c;--metric-orb:rgba(8,118,77,.10)}
+#portalAudienceSummary .gtmc-metric-purple{--metric-bg:#f4f0ff;--metric-border:#e5dcfb;--metric-ink:#6840b5;--metric-label:#69578e;--metric-orb:rgba(104,64,181,.10)}
+#portalAudienceSummary .gtmc-metric-gold{--metric-bg:#fff7e8;--metric-border:#f2e4c4;--metric-ink:#9a6810;--metric-label:#80683c;--metric-orb:rgba(154,104,16,.10)}
+@media(max-width:850px){#portalAudienceSummary.gtmc-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#portalAudienceSummary .gtmc-metric-card{min-height:126px;padding:14px}#portalAudienceSummary .gtmc-metric-label{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#portalAudienceSummary .gtmc-metric-card{transition:none!important}}
 /* Personalised parent welcome banner */
 .gtmc-parent-welcome{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:18px;margin:0 0 22px;padding:clamp(20px,3vw,30px);border:1px solid rgba(255,255,255,.35);border-radius:20px;background:linear-gradient(112deg,#062e63 0%,#0756a8 55%,#3987d5 100%);color:#fff;box-shadow:0 12px 28px rgba(7,86,168,.16)}
 .gtmc-parent-welcome:after{content:'';position:absolute;z-index:-1;width:240px;height:240px;right:-75px;top:-135px;border:1px solid rgba(255,255,255,.18);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 58px rgba(255,255,255,.035)}
