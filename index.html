@@ -7361,6 +7361,92 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
  #appView main.content input,#appView main.content select,#appView main.content textarea{max-width:100%!important;box-sizing:border-box!important}
 }
 
+/* Final mobile shell correction: let the drawer own the left edge and give
+   the dashboard the full viewport width when the drawer is closed. */
+@media(max-width:760px){
+  #appView .body-layout{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    overflow-x:hidden!important;
+  }
+  #appView .sidebar{
+    position:fixed!important;
+    z-index:90!important;
+    left:0!important;
+    top:0!important;
+    bottom:0!important;
+    width:min(84vw,320px)!important;
+    min-width:0!important;
+    max-width:320px!important;
+    height:100vh!important;
+    height:100dvh!important;
+    max-height:none!important;
+    display:block!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    padding:18px 12px!important;
+    border:0!important;
+    transform:translateX(-105%)!important;
+    transition:transform .22s ease!important;
+    background:linear-gradient(180deg,#073b8c 0%,#052d72 58%,#041f56 100%)!important;
+  }
+  #appView .sidebar.gtmc-drawer-open{transform:translateX(0)!important}
+  #appView .sidebar .group,
+  #appView .sidebar .gtmc-sidebar-group{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    margin:0 0 17px!important;
+  }
+  #appView .sidebar .gtmc-sidebar-section,
+  #appView .sidebar .nav-item{
+    display:flex!important;
+    width:100%!important;
+    min-height:40px!important;
+    height:auto!important;
+    box-sizing:border-box!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    justify-content:flex-start!important;
+    text-align:left!important;
+    font-size:12px!important;
+    line-height:1.35!important;
+    padding:9px 10px!important;
+    margin:3px 0!important;
+  }
+  #appView main.content{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+    padding:14px 12px 26px!important;
+    overflow-x:hidden!important;
+  }
+  #appView main.content .grid,
+  #appView main.content .grid.cols-2,
+  #appView main.content .grid.cols-3,
+  #appView main.content .grid.cols-4{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    min-width:0!important;
+  }
+  #appView main.content .card,
+  #appView main.content .panel .card{
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  #appView .gtmc-mobile-menu-btn{
+    display:inline-flex!important;
+    position:relative!important;
+    z-index:95!important;
+    flex:0 0 42px!important;
+  }
+}
+
 </style>
 </body>
 </html>
