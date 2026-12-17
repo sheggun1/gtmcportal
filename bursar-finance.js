@@ -37,6 +37,14 @@ if(typeof oldSetNav==='function')window.setNav=function(tabId){
  }
  return result;
 };
+// Admin rendering is asynchronous and rebuilds the sidebar after loading its data.
+// Attach the finance section only after that rebuild has completed.
+const oldRenderAdmin=window.renderAdmin;
+if(typeof oldRenderAdmin==='function')window.renderAdmin=async function(){
+ const result=await oldRenderAdmin.apply(this,arguments);
+ if(S&&S.user&&hasRole('admin'))add();
+ return result;
+};
 const oldBoot=window.boot;
 if(typeof oldBoot==='function')window.boot=async function(){
  if(S&&S.user&&hasRole('bursar')&&!hasRole('admin')&&!hasRole('principal')&&!hasRole('vice_principal')&&!hasRole('vice_principal_admin')&&!hasRole('vice_principal_academic')){
