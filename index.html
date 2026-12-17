@@ -5259,7 +5259,7 @@ async function renderParent() {
         <div class="gtmc-fee-summary-amount">
           <div class="gtmc-fee-summary-amount-label"><span aria-hidden="true">₦</span> Official bill</div>
           <div id="pFeeTopAmount" class="gtmc-fee-summary-amount-value">Loading fee…</div>
-          <div class="gtmc-fee-summary-amount-note">This is the approved school bill payable by each student for the selected term.</div>
+          <div class="gtmc-fee-summary-amount-note" id="pFeeTopClassNote">This is the approved school bill payable by each student in the selected class for the selected term.</div>
         </div>
         <div class="gtmc-fee-summary-bus">
           <div class="gtmc-fee-summary-bus-head"><span aria-hidden="true">🚌</span><div><strong>Optional Bus Fees</strong><small>For information only · No selection required</small></div></div>
@@ -5494,7 +5494,9 @@ async function parentLoadFees() {
     if(topTitle)topTitle.textContent='SCHOOL BILL FOR '+termLabel.toUpperCase();
     if(topAmount)topAmount.textContent=money(data.totalDue);
     if(topPeriod)topPeriod.textContent=termLabel+' · '+academicYear;
-    if(topStudent)topStudent.textContent=(data.student?.name||ward.studentName)+' · '+(data.student?.className||ward.className)+' — bill for this term';
+    const billClass=data.student?.className||ward.className||'selected class';
+    if(topStudent)topStudent.textContent=(data.student?.name||ward.studentName)+' · Class: '+billClass+' — bill for this term';
+    const billNote=q('pFeeTopClassNote'); if(billNote)billNote.textContent='This is the approved school bill payable by each student in '+billClass+' for '+termLabel+' of the '+academicYear+' academic session.';
     const lines=Array.isArray(data.lines)?data.lines:[];
     const payments=Array.isArray(data.payments)?data.payments:[];
     const lineRows=lines.length?lines.map(x=>`<tr><td>${esc(x.category||'Fee')}</td><td style="text-align:right">${money(x.amountDue)}</td><td style="text-align:right">${money(x.amountPaid)}</td><td style="text-align:right;font-weight:700">${money(x.balance)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No fees have been assigned for this term.</td></tr>';
