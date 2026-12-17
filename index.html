@@ -5262,12 +5262,12 @@ async function renderParent() {
           <div class="gtmc-fee-summary-amount-note">For the selected child and term</div>
         </div>
         <div class="gtmc-fee-summary-bus">
-          <div class="gtmc-fee-summary-bus-head"><span aria-hidden="true">🚌</span><div><strong>Optional Bus Fee</strong><small>Not compulsory · Pay only for a route you select</small></div></div>
+          <div class="gtmc-fee-summary-bus-head"><span aria-hidden="true">🚌</span><div><strong>Optional Bus Fees</strong><small>For information only · No selection required</small></div></div>
           <div class="gtmc-fee-summary-bus-routes">
             <div><span>Long Route</span><strong id="pFeeTopLongBus">Loading…</strong></div>
             <div><span>Short Route</span><strong id="pFeeTopShortBus">Loading…</strong></div>
           </div>
-          <div class="gtmc-fee-summary-bus-total">Selected optional bus fee: <strong id="pFeeTopBusTotal">Not selected</strong></div>
+          <div class="gtmc-fee-summary-bus-total">Bus transportation is optional. <strong>Contact the school to arrange service.</strong></div>
         </div>
       </div>
       <div class="gtmc-fee-controls">
@@ -5280,18 +5280,18 @@ async function renderParent() {
       
       <div class="card" id="pBusRouteCard" style="border:1px solid #c7d8eb;border-radius:14px;background:#f8fbff;margin-bottom:18px">
         <h2>Optional Bus Transportation</h2>
-        <p class="sub">Choose Long Route, Short Route, or both. Each route is billed separately and is optional.</p>
+        <p class="sub">The bus fees below are the school's published rates. They are the same for all students. This section is for display only; parents cannot select or change a route here.</p>
         <div class="grid cols-2" style="gap:16px">
-          <label id="pLongRoutePanel" style="display:flex;align-items:flex-start;gap:12px;padding:18px;border:2px solid #c5d7eb;border-radius:12px;background:#fff;text-transform:none;letter-spacing:0;cursor:pointer;margin:0">
-            <input id="pLongRoute" type="checkbox" style="width:19px;height:19px;margin-top:2px;flex:0 0 auto" onchange="parentSaveBusRouteChoice()">
-            <span><strong style="display:block;color:#0756a8;font-size:15px">Long Route</strong><span id="pLongRouteAmount" style="display:block;color:#52677d;font-size:13px;margin-top:5px">Loading amount…</span><small style="display:block;color:#687b8f;margin-top:5px">Optional transportation selection</small></span>
-          </label>
-          <label id="pShortRoutePanel" style="display:flex;align-items:flex-start;gap:12px;padding:18px;border:2px solid #c5d7eb;border-radius:12px;background:#fff;text-transform:none;letter-spacing:0;cursor:pointer;margin:0">
-            <input id="pShortRoute" type="checkbox" style="width:19px;height:19px;margin-top:2px;flex:0 0 auto" onchange="parentSaveBusRouteChoice()">
-            <span><strong style="display:block;color:#0756a8;font-size:15px">Short Route</strong><span id="pShortRouteAmount" style="display:block;color:#52677d;font-size:13px;margin-top:5px">Loading amount…</span><small style="display:block;color:#687b8f;margin-top:5px">Optional transportation selection</small></span>
-          </label>
+          <div id="pLongRoutePanel" style="display:flex;align-items:center;gap:12px;padding:18px;border:2px solid #8fc9bf;border-radius:12px;background:#e7f8f4;margin:0">
+            <span aria-hidden="true" style="font-size:24px">🚌</span>
+            <span><strong style="display:block;color:#0756a8;font-size:15px">Long Route</strong><strong id="pLongRouteAmount" style="display:block;color:#164b49;font-size:16px;margin-top:5px">Loading amount…</strong><small style="display:block;color:#687b8f;margin-top:5px">Optional fee</small></span>
+          </div>
+          <div id="pShortRoutePanel" style="display:flex;align-items:center;gap:12px;padding:18px;border:2px solid #c8b5ed;border-radius:12px;background:#f2edff;margin:0">
+            <span aria-hidden="true" style="font-size:24px">🚐</span>
+            <span><strong style="display:block;color:#0756a8;font-size:15px">Short Route</strong><strong id="pShortRouteAmount" style="display:block;color:#164b49;font-size:16px;margin-top:5px">Loading amount…</strong><small style="display:block;color:#687b8f;margin-top:5px">Optional fee</small></span>
+          </div>
         </div>
-        <div id="pBusRouteSummary" class="portal-note" style="margin-top:14px">Select a term to view available bus routes.</div>
+        <div id="pBusRouteSummary" class="portal-note" style="margin-top:14px">Bus transportation is optional. Contact the school for arrangements.</div>
       </div>
       <div id="pFeeStatementBox"><div class="empty">Choose a ward, academic year and term to view the fee statement.</div></div>
     </div>`;
@@ -5430,47 +5430,28 @@ async function parentLoad() {
 
 async function parentLoadBusRoutes(ward,academicYear,term) {
   try {
+    // Display the school's published route rates only. Parents do not select routes here.
     const data=await api('parentGetBusRouteOptions',{studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term});
-    window.__PARENT_BUS_ROUTE_CONTEXT={studentId:ward.studentId,className:ward.className,academicYear:academicYear,term:term};
-    window.__PARENT_BUS_ROUTE_LOADING=true;
-    q('pLongRoute').checked=!!data.longRoute.selected;q('pShortRoute').checked=!!data.shortRoute.selected;
-    window.__PARENT_BUS_ROUTE_AMOUNTS={long:Number(data.longRoute.amount)||0,short:Number(data.shortRoute.amount)||0};
     const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
-    q('pLongRouteAmount').textContent=data.longRoute.amount>0?money(data.longRoute.amount):'Not configured by the school yet';
-    q('pShortRouteAmount').textContent=data.shortRoute.amount>0?money(data.shortRoute.amount):'Not configured by the school yet';
+    const longAmount=Number(data?.longRoute?.amount)||0;
+    const shortAmount=Number(data?.shortRoute?.amount)||0;
+    q('pLongRouteAmount').textContent=longAmount>0?money(longAmount):'Not configured by the school yet';
+    q('pShortRouteAmount').textContent=shortAmount>0?money(shortAmount):'Not configured by the school yet';
     const topLong=q('pFeeTopLongBus'),topShort=q('pFeeTopShortBus');
-    if(topLong)topLong.textContent=data.longRoute.amount>0?money(data.longRoute.amount):'Not configured';
-    if(topShort)topShort.textContent=data.shortRoute.amount>0?money(data.shortRoute.amount):'Not configured';
-    q('pLongRoute').disabled=!(Number(data.longRoute.amount)>0);q('pShortRoute').disabled=!(Number(data.shortRoute.amount)>0);
-    q('pLongRoutePanel').style.opacity=q('pLongRoute').disabled?'.55':'1';q('pShortRoutePanel').style.opacity=q('pShortRoute').disabled?'.55':'1';
-    parentUpdateBusRouteSummary();
-  } catch(e) { q('pBusRouteSummary').textContent=e.message||'Unable to load bus route options.';q('pLongRoute').disabled=true;q('pShortRoute').disabled=true; }
-  finally { window.__PARENT_BUS_ROUTE_LOADING=false; }
-}
-function parentUpdateBusRouteSummary() {
-  const amounts=window.__PARENT_BUS_ROUTE_AMOUNTS||{},chosen=[];
-  const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
-  if(q('pLongRoute').checked)chosen.push('Long Route — '+money(amounts.long));
-  if(q('pShortRoute').checked)chosen.push('Short Route — '+money(amounts.short));
-  q('pBusRouteSummary').textContent=chosen.length?'Selected Routes: '+chosen.join(' | '):'No bus route selected. Bus transportation is optional.';
-  const topTotal=q('pFeeTopBusTotal');
-  if(topTotal)topTotal.textContent=chosen.length?money((q('pLongRoute').checked?Number(amounts.long)||0:0)+(q('pShortRoute').checked?Number(amounts.short)||0:0)):'Not selected';
-}
-async function parentSaveBusRouteChoice() {
-  if(window.__PARENT_BUS_ROUTE_LOADING)return;
-  const ctx=window.__PARENT_BUS_ROUTE_CONTEXT;if(!ctx)return;
-  const long=q('pLongRoute'),short=q('pShortRoute'),longRoute=!!long.checked,shortRoute=!!short.checked;
-  long.disabled=true;short.disabled=true;
-  try {
-    await api('parentSaveBusRoutes',{studentId:ctx.studentId,className:ctx.className,academicYear:ctx.academicYear,term:ctx.term,longRoute:longRoute,shortRoute:shortRoute});
-    parentUpdateBusRouteSummary();await parentLoadFees();
+    if(topLong)topLong.textContent=longAmount>0?money(longAmount):'Not configured';
+    if(topShort)topShort.textContent=shortAmount>0?money(shortAmount):'Not configured';
+    const summary=q('pBusRouteSummary');
+    if(summary)summary.textContent='These are the optional school bus rates. Contact the school to arrange transportation; no selection is made in this portal.';
   } catch(e) {
-    long.checked=!longRoute;short.checked=!shortRoute;parentUpdateBusRouteSummary();toast(e.message||'Unable to save bus route selection.','err');
-  } finally {
-    long.disabled=!(Number((window.__PARENT_BUS_ROUTE_AMOUNTS||{}).long)>0);
-    short.disabled=!(Number((window.__PARENT_BUS_ROUTE_AMOUNTS||{}).short)>0);
+    const message=e.message||'Unable to load bus route rates.';
+    q('pLongRouteAmount').textContent='Unavailable';
+    q('pShortRouteAmount').textContent='Unavailable';
+    if(q('pFeeTopLongBus'))q('pFeeTopLongBus').textContent='Unavailable';
+    if(q('pFeeTopShortBus'))q('pFeeTopShortBus').textContent='Unavailable';
+    if(q('pBusRouteSummary'))q('pBusRouteSummary').textContent=message;
   }
 }
+
 async function saveBusRouteFees() {
   const cls=q('busFeeClass').value,year=q('busFeeYear').value.trim(),term=q('busFeeTerm').value;
   const long=Number(q('busFeeLong').value),short=Number(q('busFeeShort').value);
