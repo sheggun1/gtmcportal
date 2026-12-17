@@ -458,6 +458,65 @@ button:disabled{cursor:wait;opacity:.78}
 button.btn-loading{pointer-events:none;position:relative;padding-right:34px!important}
 button.btn-loading:after{content:"";position:absolute;right:12px;top:50%;width:13px;height:13px;margin-top:-7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gtmcBtnSpin .7s linear infinite}
 @keyframes gtmcBtnSpin{to{transform:rotate(360deg)}}
+
+
+/* GTMC five-colour dashboard palette: visible colour blocks coordinated with school blue. */
+#appView main.content .grid:has(> .stat-card) > .stat-card,
+#appView main.content .grid:has(> .gtmc-kpi) > .gtmc-kpi,
+#appView main.content .grid:has(> .stat-box) > .stat-box{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  border:1px solid var(--gtmc-card-border)!important;
+  border-left:5px solid var(--gtmc-card-accent)!important;
+  background:var(--gtmc-card-bg)!important;
+  box-shadow:0 5px 15px rgba(17,54,96,.09)!important;
+}
+#appView main.content .grid:has(> .stat-card) > :nth-child(5n+1),
+#appView main.content .grid:has(> .gtmc-kpi) > :nth-child(5n+1),
+#appView main.content .grid:has(> .stat-box) > :nth-child(5n+1){
+  --gtmc-card-bg:#e7f1ff;--gtmc-card-border:#b8d2f4;--gtmc-card-accent:#1769c2;
+}
+#appView main.content .grid:has(> .stat-card) > :nth-child(5n+2),
+#appView main.content .grid:has(> .gtmc-kpi) > :nth-child(5n+2),
+#appView main.content .grid:has(> .stat-box) > :nth-child(5n+2){
+  --gtmc-card-bg:#ddf6f2;--gtmc-card-border:#a8e2d8;--gtmc-card-accent:#078b83;
+}
+#appView main.content .grid:has(> .stat-card) > :nth-child(5n+3),
+#appView main.content .grid:has(> .gtmc-kpi) > :nth-child(5n+3),
+#appView main.content .grid:has(> .stat-box) > :nth-child(5n+3){
+  --gtmc-card-bg:#e5f6e9;--gtmc-card-border:#b8e4c4;--gtmc-card-accent:#21864b;
+}
+#appView main.content .grid:has(> .stat-card) > :nth-child(5n+4),
+#appView main.content .grid:has(> .gtmc-kpi) > :nth-child(5n+4),
+#appView main.content .grid:has(> .stat-box) > :nth-child(5n+4){
+  --gtmc-card-bg:#f0eaff;--gtmc-card-border:#d6c7f5;--gtmc-card-accent:#7650bd;
+}
+#appView main.content .grid:has(> .stat-card) > :nth-child(5n+5),
+#appView main.content .grid:has(> .gtmc-kpi) > :nth-child(5n+5),
+#appView main.content .grid:has(> .stat-box) > :nth-child(5n+5){
+  --gtmc-card-bg:#fff1d8;--gtmc-card-border:#f0d49b;--gtmc-card-accent:#bd8117;
+}
+#appView main.content .grid:has(> .stat-card) > .stat-card .stat-number,
+#appView main.content .grid:has(> .gtmc-kpi) > .gtmc-kpi strong,
+#appView main.content .grid:has(> .stat-box) > .stat-box .value{
+  color:#123b68!important;font-weight:900!important;
+}
+#appView main.content .grid:has(> .stat-card) > .stat-card .sub,
+#appView main.content .grid:has(> .gtmc-kpi) > .gtmc-kpi,
+#appView main.content .grid:has(> .stat-box) > .stat-box .label{color:#36516f!important}
+#portalAudienceSummary .gtmc-metric-blue{--metric-bg:#e7f1ff!important;--metric-border:#b8d2f4!important;--metric-ink:#1459a6!important}
+#portalAudienceSummary .gtmc-metric-green{--metric-bg:#ddf6f2!important;--metric-border:#a8e2d8!important;--metric-ink:#08776f!important}
+#portalAudienceSummary .gtmc-metric-purple{--metric-bg:#e5f6e9!important;--metric-border:#b8e4c4!important;--metric-ink:#21864b!important}
+#portalAudienceSummary .gtmc-metric-gold{--metric-bg:#f0eaff!important;--metric-border:#d6c7f5!important;--metric-ink:#6840b5!important}
+.gtmc-section-toggle{background:linear-gradient(108deg,#073b80 0%,#1769c2 38%,#078b83 67%,#7650bd 100%)!important}
+.gtmc-parent-welcome{background:linear-gradient(108deg,#073b80 0%,#1769c2 42%,#078b83 72%,#bd8117 100%)!important}
+@media(hover:hover){
+ #appView main.content .grid:has(> .stat-card) > .stat-card:hover,
+ #appView main.content .grid:has(> .gtmc-kpi) > .gtmc-kpi:hover,
+ #appView main.content .grid:has(> .stat-box) > .stat-box:hover{
+  transform:translateY(-2px);box-shadow:0 9px 20px rgba(17,54,96,.14)!important;
+ }
+}
+
 </style>
 <link rel="stylesheet" href="gtmc-shell-refresh.css">
 <link rel="stylesheet" href="gtmc-nonresult-ui.css">
