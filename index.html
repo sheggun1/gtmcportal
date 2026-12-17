@@ -519,7 +519,7 @@ button.btn-loading:after{content:"";position:absolute;right:12px;top:50%;width:1
 
 
 
-/* Parent School Fees: colourful information placeholders with clear icons. */
+/* Parent School Bill: colourful information placeholders with clear icons. */
 #appView [data-panel="fees"] .gtmc-fee-controls{
   padding:19px;margin:0 0 18px;background:#fff;border:1px solid #c9d9eb;
   border-radius:17px;box-shadow:0 5px 18px rgba(16,55,96,.07)
@@ -5251,13 +5251,13 @@ async function renderParent() {
       <div id="pFeeTopBanner" class="card gtmc-student-fee-summary">
         <div class="gtmc-fee-summary-decoration" aria-hidden="true"></div>
         <div class="gtmc-fee-summary-main">
-          <div class="gtmc-fee-summary-kicker"><span aria-hidden="true">✦</span> OFFICIAL SCHOOL BILL</div>
-          <div class="gtmc-fee-summary-title"><span id="pFeeTopTitle">SCHOOL FEES FOR SECOND TERM</span></div>
+          <div class="gtmc-fee-summary-kicker"><span aria-hidden="true">✦</span> OFFICIAL BILL</div>
+          <div class="gtmc-fee-summary-title"><span id="pFeeTopTitle">SCHOOL BILL FOR SECOND TERM</span></div>
           <div id="pFeeTopPeriod" class="gtmc-fee-summary-period"><span aria-hidden="true">📅</span> Term 2 · 2026/2027</div>
-          <div id="pFeeTopStudent" class="gtmc-fee-summary-student">Official school bill for the selected student</div>
+          <div id="pFeeTopStudent" class="gtmc-fee-summary-student">Official bill for the selected student</div>
         </div>
         <div class="gtmc-fee-summary-amount">
-          <div class="gtmc-fee-summary-amount-label"><span aria-hidden="true">₦</span> Official school bill</div>
+          <div class="gtmc-fee-summary-amount-label"><span aria-hidden="true">₦</span> Official bill</div>
           <div id="pFeeTopAmount" class="gtmc-fee-summary-amount-value">Loading fee…</div>
           <div class="gtmc-fee-summary-amount-note">This is the approved school bill payable by each student for the selected term.</div>
         </div>
@@ -5297,8 +5297,8 @@ async function renderParent() {
     </div>`;
 
   buildNav([
-    { title: 'School Fees', tabs: [
-      { id: 'fees', label: 'School Fees' },
+    { title: 'School Bill', tabs: [
+      { id: 'fees', label: 'School Bill' },
     ]},
     { title: 'Academics & Support', tabs: [
       { id: 'report', label: 'Report Card' },
@@ -5491,10 +5491,10 @@ async function parentLoadFees() {
     const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(v)||0);
     const topTitle=q('pFeeTopTitle'),topAmount=q('pFeeTopAmount'),topPeriod=q('pFeeTopPeriod'),topStudent=q('pFeeTopStudent');
     const termLabel=String(term).replace('Term','Term ');
-    if(topTitle)topTitle.textContent='SCHOOL FEES FOR '+termLabel.toUpperCase();
+    if(topTitle)topTitle.textContent='SCHOOL BILL FOR '+termLabel.toUpperCase();
     if(topAmount)topAmount.textContent=money(data.totalDue);
     if(topPeriod)topPeriod.textContent=termLabel+' · '+academicYear;
-    if(topStudent)topStudent.textContent=(data.student?.name||ward.studentName)+' · '+(data.student?.className||ward.className)+' — total fee for this term';
+    if(topStudent)topStudent.textContent=(data.student?.name||ward.studentName)+' · '+(data.student?.className||ward.className)+' — bill for this term';
     const lines=Array.isArray(data.lines)?data.lines:[];
     const payments=Array.isArray(data.payments)?data.payments:[];
     const lineRows=lines.length?lines.map(x=>`<tr><td>${esc(x.category||'Fee')}</td><td style="text-align:right">${money(x.amountDue)}</td><td style="text-align:right">${money(x.amountPaid)}</td><td style="text-align:right;font-weight:700">${money(x.balance)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No fees have been assigned for this term.</td></tr>';
