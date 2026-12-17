@@ -5266,7 +5266,7 @@ async function renderParent() {
         <div class="gtmc-fee-controls-heading"><span class="gtmc-fee-icon" aria-hidden="true">⚙️</span><div><h2>My Child’s Fees</h2><p>View the fee breakdown, payments and outstanding balance for your linked child only.</p></div></div>
         <div class="gtmc-fee-filter-grid">
           <label class="gtmc-fee-filter"><span><span aria-hidden="true">📅</span> Academic Year</span><input id="pFeeYear" value="2026/2027" onchange="parentLoadFees()" onkeydown="if(event.key==='Enter'){event.preventDefault();parentLoadFees();}"></label>
-          <label class="gtmc-fee-filter"><span><span aria-hidden="true">🗓️</span> Select Term</span><select id="pFeeTerm" onchange="parentLoadFees()"><option value="Term1">Term 1</option><option value="Term2">Term 2</option><option value="Term3">Term 3</option></select></label>
+          <label class="gtmc-fee-filter"><span><span aria-hidden="true">🗓️</span> Select Term</span><select id="pFeeTerm" onchange="parentLoadFees()"><option value="Term1">Term 1</option><option value="Term2" selected>Term 2</option><option value="Term3">Term 3</option></select></label>
         </div>
       </div>
       
