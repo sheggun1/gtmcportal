@@ -1976,6 +1976,7 @@ async function renderAdmin() {
     ]},
     { title: 'Comms', tabs: [
       { id: 'resultComplaints', label: 'Result Error Complaints' },
+      { id: 'whatsappCentre', label: 'WhatsApp Contact Directory' },
       { id: 'messageAdmin', label: 'Message Admin' },
       { id: 'staffMessages', label: 'Staff Messages' },
     ]},
@@ -1989,6 +1990,7 @@ async function renderAdmin() {
     ]},
     { title: 'Account', tabs: [ { id: 'passwordRequests', label: 'Password Requests' } ] },
   ];
+  gtmcInstallWhatsAppPanel_('admin');
   buildNav(navItems, 'dashboard');
 
   assignNavOnload('dashboard', 'loadAdminDashboard');
@@ -2018,6 +2020,7 @@ async function renderAdmin() {
   assignNavOnload('staffLinks', 'loadStaffLinksAdmin');
   assignNavOnload('passwordRequests', 'loadAdminPasswordRequests');
   assignNavOnload('resultComplaints', 'loadAdminResultComplaints');
+  assignNavOnload('whatsappCentre', 'gtmcLoadWhatsAppCentre');
   assignNavOnload('messageAdmin', 'loadMyMessages');
   assignNavOnload('staffMessages', 'loadStaffMessagesAdmin');
 
@@ -4252,8 +4255,14 @@ function renderAdminResultComplaintDetail(){
   const r=adminResultComplaintRows.find(x=>String(x.id||'')===id);
   if(!r){box.innerHTML='<div class="empty">Select a complaint from the dropdown above to review it.</div>';return;}
   const safeId=String(r.id||'').replace(/[^a-zA-Z0-9_-]/g,'');
-  box.innerHTML='<div class="card" style="border:1px solid var(--line);box-shadow:none;margin:0"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2>'+esc(r.subject||'Result complaint')+'</h2><p class="sub">'+esc(r.parent_name||r.parent_email||'Parent')+' · '+esc(r.class||'')+' · '+esc(r.created_at||'')+'</p></div><span class="badge '+(String(r.status).toLowerCase()==='resolved'?'ok':'warn')+'">'+esc(r.status||'Open')+'</span></div><div class="grid cols-2"><p><strong>Parent account:</strong><br>'+esc(r.parent_email||'')+'</p><p><strong>Student ID:</strong><br>'+esc(r.student_id||'')+'</p></div><p><strong>Complaint details</strong></p><div class="portal-note" style="white-space:pre-wrap">'+esc(r.message||'')+'</div>'+(r.reply?'<div class="portal-note" style="margin-top:12px"><strong>Previous response:</strong><p style="white-space:pre-wrap">'+esc(r.reply)+'</p></div>':'')+'<div style="margin-top:14px"><label>Reply to parent</label><textarea id="adminResultComplaintReply_'+safeId+'" rows="3" maxlength="4500" placeholder="Write a response to the parent…">'+(r.reply?esc(r.reply):'')+'</textarea><div class="row" style="margin-top:8px;flex-wrap:wrap"><div style="min-width:180px"><label>Update status</label><select id="adminResultComplaintStatus_'+safeId+'"><option value="open" '+(String(r.status).toLowerCase()!=='resolved'?'selected':'')+'>Under review</option><option value="resolved" '+(String(r.status).toLowerCase()==='resolved'?'selected':'')+'>Resolved</option></select></div><button type="button" class="blue" data-admin-result-complaint-reply>Send Reply & Save</button></div></div></div>';
+  box.innerHTML='<div class="card" style="border:1px solid var(--line);box-shadow:none;margin:0"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2>'+esc(r.subject||'Result complaint')+'</h2><p class="sub">'+esc(r.parent_name||r.parent_email||'Parent')+' · '+esc(r.class||'')+' · '+esc(r.created_at||'')+'</p></div><span class="badge '+(String(r.status).toLowerCase()==='resolved'?'ok':'warn')+'">'+esc(r.status||'Open')+'</span></div><div class="grid cols-2"><p><strong>Parent account:</strong><br>'+esc(r.parent_email||'')+'</p><p><strong>Student ID:</strong><br>'+esc(r.student_id||'')+'</p></div><p><strong>Complaint details</strong></p><div class="portal-note" style="white-space:pre-wrap">'+esc(r.message||'')+'</div>'+(r.attachment_file_id?'<div class="portal-note" style="margin-top:12px"><strong>Supporting image attached</strong><p>'+esc(r.attachment_name||'Image attachment')+'</p><button type="button" class="sec sm" data-admin-view-complaint-image>View image</button><div id="adminComplaintImage_'+safeId+'" style="margin-top:10px"></div></div>':'')+(r.reply?'<div class="portal-note" style="margin-top:12px"><strong>Previous response:</strong><p style="white-space:pre-wrap">'+esc(r.reply)+'</p></div>':'')+'<div style="margin-top:14px"><label>Reply to parent</label><textarea id="adminResultComplaintReply_'+safeId+'" rows="3" maxlength="4500" placeholder="Write a response to the parent…">'+(r.reply?esc(r.reply):'')+'</textarea><div class="row" style="margin-top:8px;flex-wrap:wrap"><div style="min-width:180px"><label>Update status</label><select id="adminResultComplaintStatus_'+safeId+'"><option value="open" '+(String(r.status).toLowerCase()!=='resolved'?'selected':'')+'>Under review</option><option value="resolved" '+(String(r.status).toLowerCase()==='resolved'?'selected':'')+'>Resolved</option></select></div><button type="button" class="blue" data-admin-result-complaint-reply>Send Reply & Save</button></div></div></div>';
   box.querySelector('[data-admin-result-complaint-reply]')?.addEventListener('click',function(){adminReplyResultComplaint(r.id);});
+  box.querySelector('[data-admin-view-complaint-image]')?.addEventListener('click',function(){adminViewComplaintImage(r.id,safeId);});
+}
+async function adminViewComplaintImage(id,safeId){
+  const host=q('adminComplaintImage_'+safeId);if(!host)return;host.innerHTML='<span class="sub">Loading secure image…</span>';
+  try{const data=await api('adminGetEnquiryAttachment',{id:id});host.innerHTML='<img src="'+data.dataUrl+'" alt="'+esc(data.fileName||'Complaint attachment')+'" style="display:block;max-width:100%;max-height:520px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff"><p class="sub">'+esc(data.fileName||'Supporting image')+'</p>';}
+  catch(e){host.innerHTML='<span class="sub">'+esc(e.message)+'</span>';toast(e.message,'err');}
 }
 async function loadAdminResultComplaints(){
   const box=q('adminResultComplaintsBox');if(!box)return;
@@ -4434,8 +4443,10 @@ async function renderClassTeacher() {
     ]},
     { title: 'Comms', tabs: [
       { id: 'messageAdmin', label: 'Message Admin' },
+      { id: 'whatsappCentre', label: 'Parent WhatsApp Centre' },
     ]},
   ];
+  gtmcInstallWhatsAppPanel_('teacher');
   buildNav(navItems, 'students');
   await loadTeacherDomainVisibility();
 
@@ -4445,6 +4456,7 @@ async function renderClassTeacher() {
   const sumNav = document.querySelector('.nav-item[data-tab="attendanceSummary"]');
   if (sumNav) sumNav.dataset.onload = 'loadAttendanceSummary';
   assignNavOnload('messageAdmin', 'loadMyMessages');
+  assignNavOnload('whatsappCentre', 'gtmcLoadWhatsAppCentre');
 
   const subjects = await loadSubjects(CLASS_NAME);
   q('ctSubject').innerHTML = subjects.map(s => `<option>${esc(s)}</option>`).join('');
@@ -5243,6 +5255,12 @@ async function renderParent() {
           <div><label>Type of Error</label><select id="pComplaintType"><option>Incorrect score</option><option>Missing score</option><option>Wrong grade</option><option>Incorrect position</option><option>Incorrect remark</option><option>Wrong student details</option><option>Other result issue</option></select></div>
         </div>
         <div style="margin-top:12px"><label>Explain the error</label><textarea id="pComplaintMessage" rows="4" maxlength="4500" placeholder="Describe what appears incorrect and, if possible, what you expected to see."></textarea></div>
+        <div class="card" style="margin-top:14px;border:1px dashed #8fb6dc;background:#f5f9ff;box-shadow:none">
+          <label for="pComplaintImage"><strong>Supporting Image (Optional)</strong></label>
+          <p class="sub">Upload a screenshot or photo showing the result error. JPG, PNG or WebP · Maximum 1 MB.</p>
+          <input id="pComplaintImage" type="file" accept="image/jpeg,image/png,image/webp" onchange="parentPreviewComplaintImage(this)">
+          <div id="pComplaintImagePreview" style="margin-top:10px"></div>
+        </div>
         <div class="row" style="margin-top:12px"><button class="blue" onclick="parentSubmitResultComplaint()">Submit Complaint</button><span id="pComplaintStatus" class="portal-note"></span></div>
       </div>
       <div class="card"><div class="row" style="justify-content:space-between"><div><h2>My Result Complaints</h2><p class="sub">View the school's replies and the current status of each complaint.</p></div><button class="sec sm" onclick="parentLoadResultComplaints()">Refresh</button></div><div id="pResultComplaintsBox"><div class="empty">Loading complaints…</div></div></div>
@@ -5308,11 +5326,14 @@ async function renderParent() {
       { id: 'testPerformance', label: 'Test Performance' },
       { id: 'resultComplaints', label: 'Result Error Complaints' },
     ]},
+    { title: 'Communication', tabs: [ { id: 'whatsappCentre', label: 'Class Teacher WhatsApp' } ]},
   ], 'testPerformance');
 
   assignNavOnload('announcements', 'parentLoadAnnouncements');
   assignNavOnload('testPerformance', 'parentLoadTestPerformance');
   assignNavOnload('resultComplaints', 'parentLoadResultComplaints');
+  gtmcInstallWhatsAppPanel_('parent');
+  assignNavOnload('whatsappCentre', 'gtmcLoadWhatsAppCentre');
   assignNavOnload('fees', 'parentLoadFees');
 
   try {
@@ -5381,6 +5402,50 @@ function renderParentAcademicAlert(result, ward, term) {
   }
 }
 
+
+function gtmcInstallWhatsAppPanel_(mode){
+  const main=q('main');if(!main||q('gtmcWhatsAppPanel'))return;let html='';
+  if(mode==='parent')html='<div class="panel" data-panel="whatsappCentre" id="gtmcWhatsAppPanel"><div class="gtmc-module-hero"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>PARENT COMMUNICATION</span></div><h1>Parent–Class Teacher WhatsApp</h1><p>Keep in touch with your child’s assigned class teacher through WhatsApp.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">COMMUNICATION CENTRE</span></div></div><div class="card"><h2>Your WhatsApp Number</h2><p class="sub">Save the number the class teacher can use to contact you. Your number is not shown to other parents.</p><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="min-width:240px;flex:1"><label for="gtmcMyWhatsApp">WhatsApp number</label><input id="gtmcMyWhatsApp" type="tel" placeholder="e.g. 08012345678"></div><button class="blue" type="button" onclick="gtmcSaveWhatsAppNumber()">Save Number</button><span id="gtmcWhatsAppSaveStatus" class="portal-note"></span></div></div><div class="card"><h2>Your Child’s Class Teacher</h2><p class="sub">Only the class teacher assigned to your child’s class is listed here.</p><div id="gtmcWhatsAppTeacherList"><div class="empty">Load your class-teacher contacts.</div></div></div></div>';
+  else if(mode==='teacher')html='<div class="panel" data-panel="whatsappCentre" id="gtmcWhatsAppPanel"><div class="gtmc-module-hero"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>CLASS COMMUNICATION</span></div><h1>Parent WhatsApp Centre</h1><p>Contact parents of students in your assigned class. Choose individual parents or prepare messages for selected or all parents.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">CLASS TEACHER</span></div></div><div class="card"><h2>Your WhatsApp Number</h2><div class="row" style="align-items:flex-end;flex-wrap:wrap"><div style="min-width:240px;flex:1"><label for="gtmcMyWhatsApp">WhatsApp number</label><input id="gtmcMyWhatsApp" type="tel" placeholder="e.g. 08012345678"></div><button class="blue" type="button" onclick="gtmcSaveWhatsAppNumber()">Save Number</button><span id="gtmcWhatsAppSaveStatus" class="portal-note"></span></div></div><div class="card"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><h2 id="gtmcWhatsAppClassTitle">Parents in your assigned class</h2><p class="sub">Numbers are visible only to the assigned class teacher. WhatsApp opens each chat; you must press Send.</p></div><button class="sec sm" type="button" onclick="gtmcLoadWhatsAppCentre()">Refresh Parents</button></div><div class="row" style="margin:10px 0;flex-wrap:wrap"><button class="sec sm" type="button" onclick="gtmcSelectWhatsAppParents(true)">Select All</button><button class="sec sm" type="button" onclick="gtmcSelectWhatsAppParents(false)">Clear Selection</button></div><div id="gtmcWhatsAppParentList"><div class="empty">Loading parent contacts…</div></div><label for="gtmcWhatsAppMessage" style="display:block;margin-top:14px">Message to parents</label><textarea id="gtmcWhatsAppMessage" rows="4" maxlength="2500" placeholder="Write the message you want to send to the selected parents…"></textarea><div class="row" style="margin-top:10px"><button class="blue" type="button" onclick="gtmcPrepareWhatsAppMessages()">Prepare WhatsApp Chats</button></div><div id="gtmcWhatsAppPrepared" style="margin-top:12px"></div></div></div>';
+  else html='<div class="panel" data-panel="whatsappCentre" id="gtmcWhatsAppPanel"><div class="gtmc-module-hero"><div class="gtmc-module-copy"><div class="gtmc-module-eyebrow"><span class="gtmc-module-mark">GT</span><span>COMMUNICATION OVERSIGHT</span></div><h1>WhatsApp Contact Directory</h1><p>View the WhatsApp contact details shared by parents and class teachers. Contact numbers are restricted to administrators and the relevant class teacher.</p></div><div class="gtmc-module-aside"><span class="gtmc-module-aside-mark">GTMC</span><span class="gtmc-module-aside-label">ADMINISTRATION</span></div></div><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2>Portal WhatsApp Contacts</h2><p class="sub">Parent and class-teacher numbers saved in the communication centre.</p></div><button class="sec sm" type="button" onclick="gtmcLoadWhatsAppCentre()">Refresh Directory</button></div><div id="gtmcWhatsAppAdminDirectory"><div class="empty">Loading directory…</div></div></div></div>';
+  main.insertAdjacentHTML('beforeend',html);
+}
+async function gtmcSaveWhatsAppNumber(){
+  const phone=q('gtmcMyWhatsApp')?.value.trim();if(!phone){toast('Enter your WhatsApp number.','err');return;}
+  const parent=hasRole('parent'),action=parent?'parentSaveMyWhatsApp':'teacherSaveMyWhatsApp',status=q('gtmcWhatsAppSaveStatus');if(status)status.textContent='Saving…';
+  try{const r=await api(action,{phone:phone});if(status)status.textContent='WhatsApp number saved.';if(q('gtmcMyWhatsApp'))q('gtmcMyWhatsApp').value=r.phone||phone;toast('WhatsApp number saved.','ok');}
+  catch(e){if(status)status.textContent=e.message;toast(e.message,'err');}
+}
+async function gtmcLoadWhatsAppCentre(){
+  const parent=hasRole('parent'),admin=hasRole('admin');
+  if(parent){
+    const box=q('gtmcWhatsAppTeacherList');if(!box)return;box.innerHTML='<div class="empty">Loading class teachers…</div>';
+    try{const d=await api('parentGetWhatsAppContext');if(q('gtmcMyWhatsApp'))q('gtmcMyWhatsApp').value=d.phone||'';
+      if(!d.teachers.length){box.innerHTML='<div class="empty">No class teacher is assigned to your linked ward classes yet.</div>';return;}
+      box.innerHTML=d.teachers.map(t=>'<div class="card" style="box-shadow:none;border:1px solid var(--line);margin:10px 0"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><div><strong>'+esc(t.name||'Class Teacher')+'</strong><p class="sub">'+esc(t.className)+'</p></div>'+(t.phone?'<a class="button blue" target="_blank" rel="noopener" href="https://wa.me/'+encodeURIComponent(t.phone)+'?text='+encodeURIComponent('Good day. I am a parent of a student in '+t.className+'. I would like to make an enquiry.')+'">Chat on WhatsApp</a>':'<span class="badge warn">Number not yet added</span>')+'</div></div>').join('');
+    }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+  }else if(admin){
+    const box=q('gtmcWhatsAppAdminDirectory');if(!box)return;box.innerHTML='<div class="empty">Loading contacts…</div>';
+    try{const rows=await api('adminGetWhatsAppDirectory');if(!rows.length){box.innerHTML='<div class="empty">No parent or class-teacher accounts found.</div>';return;}
+      box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Assigned Class</th><th>WhatsApp Number</th><th>Status</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.name||'')+'</strong><div class="sub">'+esc(r.email||'')+'</div></td><td>'+esc(r.role==='parent'?'Parent':'Class Teacher')+'</td><td>'+esc(r.className||'—')+'</td><td>'+esc(r.phone||'Not provided')+'</td><td><span class="badge '+(r.active?'ok':'warn')+'">'+(r.active?'Active':'Inactive')+'</span></td></tr>').join('')+'</tbody></table></div>';
+    }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+  }else{
+    const box=q('gtmcWhatsAppParentList');if(!box)return;box.innerHTML='<div class="empty">Loading parents…</div>';
+    try{const d=await api('teacherGetWhatsAppContext');window.__GTMC_WA_PARENTS=d.parents||[];if(q('gtmcMyWhatsApp'))q('gtmcMyWhatsApp').value=d.phone||'';if(q('gtmcWhatsAppClassTitle'))q('gtmcWhatsAppClassTitle').textContent='Parents in '+d.className;
+      if(!d.parents||!d.parents.length){box.innerHTML='<div class="empty">No parents are linked to '+esc(d.className)+'.</div>';return;}
+      box.innerHTML=d.parents.map((p,i)=>'<div class="row" style="justify-content:space-between;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line);flex-wrap:wrap"><label style="display:flex;align-items:center;gap:10px;flex:1"><input type="checkbox" class="gtmc-wa-recipient" value="'+i+'" '+(p.phone?'':'disabled')+'><span><strong>'+esc(p.name)+'</strong><small style="display:block;color:var(--muted)">'+esc((p.wards||[]).join(', '))+'</small></span></label><span>'+esc(p.phone||'WhatsApp number not provided')+'</span></div>').join('');
+    }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+  }
+}
+function gtmcSelectWhatsAppParents(checked){document.querySelectorAll('.gtmc-wa-recipient').forEach(x=>{if(!x.disabled)x.checked=!!checked;});}
+function gtmcPrepareWhatsAppMessages(){
+  const message=q('gtmcWhatsAppMessage')?.value.trim();if(!message){toast('Write a message first.','err');return;}
+  const selected=Array.from(document.querySelectorAll('.gtmc-wa-recipient:checked')).map(x=>Number(x.value));
+  if(!selected.length){toast('Select at least one parent with a WhatsApp number.','err');return;}
+  const rows=selected.map(i=>(window.__GTMC_WA_PARENTS||[])[i]).filter(p=>p&&p.phone),box=q('gtmcWhatsAppPrepared');if(!box)return;
+  box.innerHTML='<div class="portal-note">Prepared '+rows.length+' WhatsApp chat(s). Open each chat and press Send yourself.</div>'+rows.map(p=>'<div class="row" style="justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)"><span><strong>'+esc(p.name)+'</strong><small style="display:block;color:var(--muted)">'+esc((p.wards||[]).join(', '))+'</small></span><a class="button blue" target="_blank" rel="noopener" href="https://wa.me/'+encodeURIComponent(p.phone)+'?text='+encodeURIComponent(message)+'">Open WhatsApp</a></div>').join('');
+}
+
 async function parentLoadResultComplaints(){
   const box=q('pResultComplaintsBox');if(!box)return;
   box.innerHTML='<div class="empty">Loading your complaints…</div>';
@@ -5391,21 +5456,33 @@ async function parentLoadResultComplaints(){
     box.innerHTML=own.map(r=>'<div class="card" style="border:1px solid var(--line);box-shadow:none"><div class="row" style="justify-content:space-between;align-items:center"><strong>'+esc(r.subject||'Result complaint')+'</strong><span class="badge '+(String(r.status).toLowerCase()==='resolved'?'ok':'warn')+'">'+esc(r.status||'Open')+'</span></div><p class="sub" style="margin-top:6px">'+esc(r.created_at||'')+'</p><p><strong>Complaint:</strong> '+esc(r.message||'')+'</p>'+(r.reply?'<div class="portal-note" style="margin-top:10px"><strong>School response</strong><p>'+esc(r.reply)+'</p><small>'+esc(r.replied_at||'')+'</small></div>':'<p class="sub">The school has not replied yet.</p>')+'</div>').join('');
   }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
 }
+async function parentPreviewComplaintImage(input){
+  const box=q('pComplaintImagePreview');window.__GTMC_COMPLAINT_IMAGE=null;if(box)box.innerHTML='';
+  const file=input&&input.files&&input.files[0];if(!file)return;
+  if(!/^image\\/(jpeg|png|webp)$/.test(file.type)){input.value='';toast('Choose a JPG, PNG or WebP image.','err');return;}
+  if(file.size>1048576){input.value='';toast('Image must be 1 MB or smaller.','err');return;}
+  const reader=new FileReader();reader.onload=function(){
+    window.__GTMC_COMPLAINT_IMAGE={dataUrl:String(reader.result||''),fileName:file.name};
+    if(box)box.innerHTML='<div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><img src="'+window.__GTMC_COMPLAINT_IMAGE.dataUrl+'" alt="Complaint image preview" style="width:min(240px,100%);max-height:180px;object-fit:contain;border:1px solid #cbd8e8;border-radius:10px;background:#fff"><div><strong>'+esc(file.name)+'</strong><p class="sub">Image ready to attach.</p><button type="button" class="sec sm" onclick="parentRemoveComplaintImage()">Remove image</button></div></div>';
+  };reader.onerror=function(){toast('Unable to read the selected image.','err');};reader.readAsDataURL(file);
+}
+function parentRemoveComplaintImage(){window.__GTMC_COMPLAINT_IMAGE=null;const input=q('pComplaintImage');if(input)input.value='';const box=q('pComplaintImagePreview');if(box)box.innerHTML='';}
 async function parentSubmitResultComplaint(){
-  const idx=q('pComplaintWard')?.value;
-  if(idx===undefined||idx===''){toast('Select the affected ward.','err');return;}
+  const idx=q('pComplaintWard')?.value;if(idx===undefined||idx===''){toast('Select the affected ward.','err');return;}
   const ward=(window.__WARDS||[])[Number(idx)];
   const year=q('pComplaintYear')?.value.trim(),term=q('pComplaintTerm')?.value,subject=q('pComplaintSubject')?.value.trim(),type=q('pComplaintType')?.value,message=q('pComplaintMessage')?.value.trim();
   if(!ward||!year||!term||!subject||!message){toast('Complete the ward, year, term, subject and complaint details.','err');return;}
   const status=q('pComplaintStatus');if(status)status.textContent='Submitting…';
+  const btn=document.querySelector('[data-panel="resultComplaints"] button[onclick="parentSubmitResultComplaint()"]');if(btn)btn.disabled=true;
   try{
-    await api('parentSubmitEnquiry',{category:'Result Error',subject:subject,message:'Academic year: '+year+'\nTerm: '+term+'\nError type: '+type+'\n\nParent description:\n'+message,studentId:ward.studentId,className:ward.className});
+    const image=window.__GTMC_COMPLAINT_IMAGE||{};
+    await api('parentSubmitEnquiry',{category:'Result Error',subject:subject,message:'Academic year: '+year+'\\nTerm: '+term+'\\nError type: '+type+'\\n\\nParent description:\\n'+message,studentId:ward.studentId,className:ward.className,attachmentDataUrl:image.dataUrl||'',attachmentName:image.fileName||''});
     if(status)status.textContent='Your complaint has been submitted to the school.';
-    q('pComplaintSubject').value='';q('pComplaintMessage').value='';
+    q('pComplaintSubject').value='';q('pComplaintMessage').value='';parentRemoveComplaintImage();
     toast('Result complaint submitted.','ok');await parentLoadResultComplaints();
   }catch(e){if(status)status.textContent=e.message;toast(e.message,'err');}
+  finally{if(btn)btn.disabled=false;}
 }
-
 async function parentLoad() {
   const idx = q('pWard').value;
   if (idx === '') return;
