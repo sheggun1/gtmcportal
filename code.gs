@@ -16,7 +16,7 @@
 const SHEET_ID = '1ijAtsR96Z3UzB9sa1c5vE9Ks6jBvaNiT1m6dH9zHX34';
 const SESSION_SECONDS = 6 * 60 * 60;
 // Release identifier shown by the Apps Script health endpoint.
-const GTMC_APP_VERSION = '14.3.0';
+const GTMC_APP_VERSION = '14.4.0';
 const ADMIN_EMAILS = ['admin@school.com'];
 
 /* ============ CLASS LIST ============ */
@@ -2449,7 +2449,7 @@ function doGet(e) {
         success: true,
         service: 'GTMC Grade System API',
         version: GTMC_APP_VERSION,
-        release: '2026-12-08',
+        release: '2026-12-17',
         message: 'Grade System API is running. Application actions must use POST.'
       });
     }
