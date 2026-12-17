@@ -5080,6 +5080,15 @@ async function downloadStudentResultPDF() {
 async function renderParent() {
   q('roleTag').textContent = 'Parent Portal · Jesus, Our Teacher';
   q('main').innerHTML = `
+    <section class="gtmc-parent-welcome" aria-label="Parent welcome">
+      <div class="gtmc-parent-welcome-icon" aria-hidden="true">👋</div>
+      <div class="gtmc-parent-welcome-copy">
+        <span class="gtmc-parent-welcome-kicker">GREATER TOMORROW MODEL COLLEGE</span>
+        <h1>Welcome, <span id="parentWelcomeName">Parent</span>!</h1>
+        <p>Your linked student(s): <strong id="parentWelcomeWards">Loading student details…</strong></p>
+      </div>
+      <div class="gtmc-parent-welcome-mark" aria-hidden="true">GTMC</div>
+    </section>
     <div class="page-head"><h1>Parent Portal</h1><p>Check your ward’s test performance and academic progress.</p></div>
 
     <div class="panel active" data-panel="report">
@@ -5207,6 +5216,13 @@ async function renderParent() {
   try {
     const wards = await api('parentGetWards');
     window.__WARDS = wards;
+    const parentName = String(S.user?.name || S.user?.email || 'Parent').trim();
+    const welcomeName = q('parentWelcomeName');
+    const welcomeWards = q('parentWelcomeWards');
+    if(welcomeName) welcomeName.textContent = parentName;
+    if(welcomeWards) welcomeWards.textContent = wards.length
+      ? wards.map(w => String(w.studentName || 'Student').trim()).filter(Boolean).join(', ')
+      : 'No student is linked to this account yet.';
     const complaintWard=q('pComplaintWard');
     if(complaintWard) complaintWard.innerHTML=wards.map((w,i)=>'<option value="'+i+'">'+esc(w.studentName)+' · '+esc(w.className)+'</option>').join('');
     const sel = q('pWard');
@@ -7494,6 +7510,13 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
 .gtmc-section-toggle[aria-expanded="false"] .gtmc-section-toggle-chevron{transform:rotate(-90deg)}
 .gtmc-section-content[hidden]{display:none!important}
 @media(max-width:760px){.gtmc-section-toggle{padding:14px;gap:11px;margin-bottom:15px}.gtmc-section-toggle-icon{width:42px;height:42px;flex-basis:42px;font-size:22px}.gtmc-section-toggle-copy strong{font-size:15px}.gtmc-section-toggle-copy small{font-size:10.5px}}
+
+/* Personalised parent welcome banner */
+.gtmc-parent-welcome{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:18px;margin:0 0 22px;padding:clamp(20px,3vw,30px);border:1px solid rgba(255,255,255,.35);border-radius:20px;background:linear-gradient(112deg,#062e63 0%,#0756a8 55%,#3987d5 100%);color:#fff;box-shadow:0 12px 28px rgba(7,86,168,.16)}
+.gtmc-parent-welcome:after{content:'';position:absolute;z-index:-1;width:240px;height:240px;right:-75px;top:-135px;border:1px solid rgba(255,255,255,.18);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 58px rgba(255,255,255,.035)}
+.gtmc-parent-welcome-icon{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:16px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);font-size:28px}
+.gtmc-parent-welcome-copy{min-width:0;flex:1}.gtmc-parent-welcome-kicker{display:block;margin-bottom:5px;color:#d8eaff;font-size:10px;font-weight:800;letter-spacing:.14em}.gtmc-parent-welcome h1{font-size:clamp(20px,3vw,27px);line-height:1.2;color:#fff;font-weight:850;margin:0 0 8px}.gtmc-parent-welcome p{font-size:13px;color:rgba(255,255,255,.9);line-height:1.5}.gtmc-parent-welcome p strong{color:#fff;font-weight:800}.gtmc-parent-welcome-mark{font-size:14px;font-weight:900;letter-spacing:.12em;color:rgba(255,255,255,.72);padding:10px 12px;border:1px solid rgba(255,255,255,.25);border-radius:10px}
+@media(max-width:600px){.gtmc-parent-welcome{align-items:flex-start;gap:12px;padding:17px 14px;border-radius:16px}.gtmc-parent-welcome-icon{width:43px;height:43px;flex-basis:43px;font-size:23px;border-radius:13px}.gtmc-parent-welcome-mark{display:none}.gtmc-parent-welcome h1{font-size:20px}.gtmc-parent-welcome p{font-size:12px}}
 </style>
 </body>
 </html>
