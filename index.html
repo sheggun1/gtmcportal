@@ -856,10 +856,45 @@ function buildNav(items, defaultTab) {
   const libNav = document.querySelector('.nav-item[data-tab="library"]');if (libNav) libNav.dataset.onload = 'loadLibrary';
   gtmcDecorateNav_();setNav(defaultTab);gtmcLoadBulkUnlockClasses();gtmcBulkUnlockScopeChanged();
 }
+function gtmcSectionIcon_(label, tabId) {
+  const t=(String(label||'')+' '+String(tabId||'')).toLowerCase();
+  if(/fee|payment|bursar|finance/.test(t))return '💳';
+  if(/result|report|broadsheet|publish|score|exam|assessment/.test(t))return '📊';
+  if(/student|parent|class|admission|roster/.test(t))return '🎓';
+  if(/teacher|staff|people|attendance/.test(t))return '👥';
+  if(/message|complaint|notification|support/.test(t))return '💬';
+  if(/setting|config|template|theme/.test(t))return '⚙️';
+  if(/library|resource|book/.test(t))return '📚';
+  if(/dashboard|overview|leadership/.test(t))return '🏫';
+  if(/password|account|login|user/.test(t))return '🔐';
+  return '✨';
+}
+function gtmcPrepareSectionHeader_(panel) {
+  if(!panel || panel.querySelector(':scope > .gtmc-section-content'))return;
+  const nav=document.querySelector('.nav-item[data-tab="'+panel.dataset.panel+'"]');
+  const title=panel.querySelector('.page-head h1, .gtmc-module-hero h1, h1, h2');
+  const label=(title?.textContent||nav?.innerText||panel.dataset.panel||'Portal Section').trim();
+  const icon=gtmcSectionIcon_(label,panel.dataset.panel);
+  const content=document.createElement('div');
+  content.className='gtmc-section-content';
+  while(panel.firstChild)content.appendChild(panel.firstChild);
+  const head=document.createElement('button');
+  head.type='button';head.className='gtmc-section-toggle';head.setAttribute('aria-expanded','true');
+  head.innerHTML='<span class="gtmc-section-toggle-icon">'+icon+'</span><span class="gtmc-section-toggle-copy"><strong></strong><small>Tap to expand or collapse this section</small></span><span class="gtmc-section-toggle-chevron" aria-hidden="true">⌄</span>';
+  head.querySelector('strong').textContent=label;
+  head.addEventListener('click',function(){
+    const open=head.getAttribute('aria-expanded')!=='true';
+    head.setAttribute('aria-expanded',String(open));
+    content.hidden=!open;
+  });
+  panel.appendChild(head);panel.appendChild(content);
+}
 function setNav(tabId) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tabId));
   document.querySelectorAll('.gtmc-sidebar-section[data-tab]').forEach(n => n.classList.toggle('active', n.dataset.tab === tabId));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tabId));
+  const activePanel=document.querySelector('.panel.active[data-panel="'+tabId+'"]');
+  if(activePanel)gtmcPrepareSectionHeader_(activePanel);
   if(typeof gtmcTrackPortalAction_==='function')gtmcTrackPortalAction_('navigation',tabId,'nav','');
   gtmcDecorateNav_();gtmcUpdateTopTabs_(tabId);
   const nav = document.querySelector('.nav-item[data-tab="' + tabId + '"]');if (nav && nav.dataset.onload) try { window[nav.dataset.onload](); } catch (e) {}
@@ -7447,6 +7482,18 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
   }
 }
 
+
+/* Colourful, expandable section headers — content remains open by default. */
+.gtmc-section-toggle{width:100%;display:flex;align-items:center;gap:15px;text-align:left;white-space:normal;margin:0 0 20px;padding:17px 20px;border:1px solid rgba(255,255,255,.5);border-radius:16px;color:#fff;background:linear-gradient(112deg,#0756a8 0%,#1675c9 52%,#4b8fe0 100%);box-shadow:0 9px 22px rgba(7,86,168,.16);cursor:pointer}
+.gtmc-section-toggle:hover{background:linear-gradient(112deg,#06488f 0%,#1268b6 52%,#397fd0 100%)}
+.gtmc-section-toggle-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);font-size:25px}
+.gtmc-section-toggle-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.gtmc-section-toggle-copy strong{font-size:17px;line-height:1.3;font-weight:800;color:#fff}
+.gtmc-section-toggle-copy small{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.85)}
+.gtmc-section-toggle-chevron{font-size:25px;line-height:1;color:#fff;transition:transform .18s}
+.gtmc-section-toggle[aria-expanded="false"] .gtmc-section-toggle-chevron{transform:rotate(-90deg)}
+.gtmc-section-content[hidden]{display:none!important}
+@media(max-width:760px){.gtmc-section-toggle{padding:14px;gap:11px;margin-bottom:15px}.gtmc-section-toggle-icon{width:42px;height:42px;flex-basis:42px;font-size:22px}.gtmc-section-toggle-copy strong{font-size:15px}.gtmc-section-toggle-copy small{font-size:10.5px}}
 </style>
 </body>
 </html>
