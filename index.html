@@ -1609,6 +1609,12 @@ async function renderAdmin() {
         <div id="adminGeneratedPreviewBox"><div class="empty">Generate report cards, then select a student to preview.</div></div>
       </div>
       <div class="card">
+        <h2>Generated Report Ranking</h2>
+        <p class="sub">Admin-only ranking calculated from saved report percentages for the selected term and academic year. Generate every arm in the general class before calculating final overall positions.</p>
+        <div class="row"><button class="blue" onclick="calculateGeneratedReportRanking()">Calculate Ranking</button></div>
+        <div id="adminGeneratedRankingBox" style="margin-top:12px"><div class="empty">Select a class, term and year above, then calculate ranking.</div></div>
+      </div>
+      <div class="card">
         <div class="row" style="justify-content:space-between;align-items:center">
           <div><h2>Score Changes Awaiting Approval</h2><p class="sub">Changes to published scores remain hidden from parents until approved. Approval refreshes every saved report in the affected class so averages and positions stay consistent.</p></div>
           <button class="blue" onclick="loadPendingResultChanges()">Refresh</button>
@@ -2576,6 +2582,56 @@ async function loadGeneratedPreviewStudents(){
     q('pubStatus').textContent=all.length?'Found '+all.length+' saved report cards across '+availableArms+' arm(s). You can preview or publish without regenerating.':'No completed saved report batch was found for this class, term and year. Generate reports first.';
   }catch(e){select.innerHTML='<option value="">Could not load saved reports</option>';q('pubStatus').textContent='Could not check saved reports: '+e.message;}
 }
+window.__gtmcGeneratedRankings = {};
+function generatedReportPercentage_(report){
+  const subjects=Array.isArray(report&&report.subjects)?report.subjects:[];
+  if(!subjects.length)return null;
+  const totals=subjects.map(s=>s.total==null||s.total===''||!Number.isFinite(Number(s.total))?null:Number(s.total));
+  if(totals.some(v=>v===null))return null;
+  return Math.round(totals.reduce((a,b)=>a+b,0)/subjects.length*100)/100;
+}
+function rankGeneratedRows_(rows){
+  const sorted=rows.filter(r=>r.percentage!==null).slice().sort((a,b)=>b.percentage-a.percentage);
+  let previous=null,position=0;
+  sorted.forEach((r,i)=>{if(previous===null||r.percentage!==previous)position=i+1;r.position=position;previous=r.percentage;});
+  return sorted;
+}
+async function calculateGeneratedReportRanking(){
+  const arms=selectedPublicationArms(),term=q('pubTerm').value,year=q('pubYear').value.trim(),box=q('adminGeneratedRankingBox');
+  if(!arms.length||!term||!year){toast('Choose a class, term and academic year first.','err');return;}
+  box.innerHTML='<div class="empty">Reading saved reports and calculating percentages…</div>';
+  try{
+    const all=[];
+    for(const className of arms){
+      const batch=await api('adminGetGeneratedResultBatch',{className,term,academicYear:year});
+      if(!batch||!batch.available)continue;
+      const students=await api('getStudents',{className});
+      const saved=new Set((batch.students||[]).map(x=>String(x.studentId)));
+      for(const st of students.filter(x=>saved.has(String(x.student_id)))){
+        const report=await api('adminPreviewGeneratedResult',{className,term,academicYear:year,studentId:st.student_id});
+        all.push({studentId:String(st.student_id),studentName:st.name,className,percentage:generatedReportPercentage_(report)});
+      }
+    }
+    const byArm={},byBase={};
+    all.forEach(r=>{(byArm[r.className]||(byArm[r.className]=[])).push(r);const base=String(r.className).replace(/[A-D]$/i,'');(byBase[base]||(byBase[base]=[])).push(r);});
+    Object.values(byArm).forEach(rankGeneratedRows_);
+    Object.values(byBase).forEach(rankGeneratedRows_);
+    const rankings={};
+    all.forEach(r=>{
+      const base=String(r.className).replace(/[A-D]$/i,''),armRows=byArm[r.className].filter(x=>x.percentage!==null),generalRows=byBase[base].filter(x=>x.percentage!==null);
+      const arm=armRows.find(x=>x.studentId===r.studentId),general=generalRows.find(x=>x.studentId===r.studentId);
+      rankings[r.className+'::'+r.studentId]={
+        positionArm:arm?{position:arm.position,outOf:armRows.length,armName:r.className}:null,
+        positionClass:general?{position:general.position,outOf:generalRows.length,baseName:base}:null
+      };
+    });
+    window.__gtmcGeneratedRankings=rankings;
+    const ranked=all.filter(r=>r.percentage!==null).sort((a,b)=>a.className.localeCompare(b.className,undefined,{numeric:true})||a.position-b.position);
+    box.innerHTML=ranked.length?'<div class="portal-note" style="margin-bottom:10px">Ranked '+ranked.length+' complete saved report(s). Incomplete reports are not ranked.</div><div class="table-wrap"><table><thead><tr><th>Student</th><th>Arm</th><th>Percentage</th><th>Position in Arm</th><th>Overall Class Position</th></tr></thead><tbody>'+ranked.map(r=>{const p=rankings[r.className+'::'+r.studentId];return '<tr><td><strong>'+esc(r.studentName)+'</strong><br><small>'+esc(r.studentId)+'</small></td><td>'+esc(r.className)+'</td><td>'+r.percentage.toFixed(2)+'%</td><td>'+p.positionArm.position+' of '+p.positionArm.outOf+'</td><td>'+p.positionClass.position+' of '+p.positionClass.outOf+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">No complete generated reports were found for this selection.</div>';
+    toast('Generated report ranking calculated.','ok');
+    if(q('generatedPreviewStudent')?.value)await previewGeneratedResult();
+  }catch(e){box.innerHTML='<div class="portal-note">'+esc(e.message||'Unable to calculate ranking.')+'</div>';toast(e.message||'Unable to calculate ranking.','err');}
+}
 async function previewGeneratedResult(){
   const term=q('pubTerm').value,year=q('pubYear').value.trim(),selection=q('generatedPreviewStudent').value;
   if(!term||!year||!selection){toast('Select a class, term, year and student.','err');return;}
@@ -2583,6 +2639,8 @@ async function previewGeneratedResult(){
   const box=q('adminGeneratedPreviewBox');box.innerHTML='<div class="empty">Loading saved report card…</div>';
   try{
     const report=await api('adminPreviewGeneratedResult',{className,term,academicYear:year,studentId});
+    const rank=window.__gtmcGeneratedRankings[className+'::'+studentId];
+    if(rank){report.positionArm=rank.positionArm;report.positionClass=rank.positionClass;report.armSize=rank.positionArm&&rank.positionArm.outOf;report.classSize=rank.positionClass&&rank.positionClass.outOf;}
     renderParentReport(report,'adminGeneratedPreviewBox');
     box.scrollIntoView({behavior:'smooth',block:'start'});
   }catch(e){box.innerHTML='<div class="portal-note">'+esc(e.message)+'</div>';toast(e.message,'err');}
