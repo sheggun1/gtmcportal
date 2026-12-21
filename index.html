@@ -2584,7 +2584,7 @@ async function loadGeneratedPreviewStudents(){
 }
 window.__gtmcGeneratedRankings = {};
 function generatedReportPercentage_(report){
-  const subjects=Array.isArray(report&&report.subjects)?report.subjects:[];
+  const subjects=(Array.isArray(report&&report.subjects)?report.subjects:[]).filter(s=>['T1','T2','T3','Exam'].some(k=>s[k]!==''&&s[k]!=null&&Number.isFinite(Number(s[k]))));
   if(!subjects.length)return null;
   const totals=subjects.map(s=>s.total==null||s.total===''||!Number.isFinite(Number(s.total))?null:Number(s.total));
   if(totals.some(v=>v===null))return null;
