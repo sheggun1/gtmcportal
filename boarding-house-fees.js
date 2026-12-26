@@ -22,20 +22,14 @@ function addAdminPanel(){
       <div><label for="bhfYear">Academic Session</label><input id="bhfYear" value="2026/2027" placeholder="e.g. 2026/2027"></div>
       <div><label for="bhfTerm">Term</label><select id="bhfTerm"><option value="Term1">First Term</option><option value="Term2">Second Term</option><option value="Term3">Third Term</option></select></div>
      </div>
-     <div class="sub" style="margin:12px 0">Enter the approved amounts for each category. Boarding House Fee is shown under both options; Boarding House Wear and Church Wear apply only to new boarding students.</div>
+     <div class="sub" style="margin:12px 0">Enter separate optional amounts for Junior and Senior boarding students. Boarding House Wear and Church Wear are combined into one charge.</div>
      <div class="card" style="margin:12px 0;border:1px solid #d6e3f1">
-      <h2 style="margin:0 0 8px">OPTION 1 — OLD BOARDING STUDENTS</h2>
-      <p class="sub" style="margin:0 0 12px">Existing boarding students pay the Boarding House Fee only.</p>
-      <div style="max-width:420px"><label for="bhfBoarding">Boarding House Fee (₦)</label><input id="bhfBoarding" type="number" min="0" step=".01" placeholder="Enter amount"></div>
+      <h2 style="margin:0 0 8px">JUNIOR BOARDING — JSS1 TO SS2</h2><p class="sub" style="margin:0 0 12px">Applies to JSS1, JSS2, JSS3, SS1 and SS2.</p>
+      <div class="grid cols-2"><div><label for="bhfJuniorFee">Boarding House Fee (₦)</label><input id="bhfJuniorFee" type="number" min="0" step=".01" placeholder="Enter amount"></div><div><label for="bhfJuniorWear">Combined Boarding House Wear + Church Wear (₦)</label><input id="bhfJuniorWear" type="number" min="0" step=".01" placeholder="Enter one combined amount"></div></div>
      </div>
      <div class="card" style="margin:12px 0;border:1px solid #d6e3f1">
-      <h2 style="margin:0 0 8px">OPTION 2 — NEW BOARDING STUDENTS</h2>
-      <p class="sub" style="margin:0 0 12px">New boarding students pay the Boarding House Fee, plus the following new-student items.</p>
-      <div class="grid cols-2">
-       <div><label>Boarding House Fee (₦)</label><input type="text" value="Same amount as Option 1" disabled></div>
-       <div><label for="bhfWear">Boarding House Wear (₦)</label><input id="bhfWear" type="number" min="0" step=".01" placeholder="Enter amount"></div>
-       <div><label for="bhfChurch">Church Wear (₦)</label><input id="bhfChurch" type="number" min="0" step=".01" placeholder="Enter amount"></div>
-      </div>
+      <h2 style="margin:0 0 8px">SENIOR BOARDING — SS3 ONLY</h2><p class="sub" style="margin:0 0 12px">Applies to SS3 only.</p>
+      <div class="grid cols-2"><div><label for="bhfSeniorFee">Boarding House Fee (₦)</label><input id="bhfSeniorFee" type="number" min="0" step=".01" placeholder="Enter amount"></div><div><label for="bhfSeniorWear">Combined Boarding House Wear + Church Wear (₦)</label><input id="bhfSeniorWear" type="number" min="0" step=".01" placeholder="Enter one combined amount"></div></div>
      </div>
      <div class="row" style="gap:9px;flex-wrap:wrap;margin-top:16px">
       <button class="ok" id="bhfSave">Save Fees</button>
@@ -63,16 +57,18 @@ async function loadSelected(){
  try{
   const rows=await api('adminGetBoardingHouseFees',{academicYear:year,term});
   const r=rows[0];
-  $('bhfBoarding').value=r&&r.boardingHouseFee!==''?r.boardingHouseFee:'';
-  $('bhfWear').value=r&&r.boardingHouseWear!==''?r.boardingHouseWear:'';
-  $('bhfChurch').value=r&&r.churchWear!==''?r.churchWear:'';
+  const legacyWear=r?((Number(r.boardingHouseWear)||0)+(Number(r.churchWear)||0)):'';
+  $('bhfJuniorFee').value=r&&r.juniorBoardingHouseFee!==''?r.juniorBoardingHouseFee:(r&&r.boardingHouseFee!==''?r.boardingHouseFee:'');
+  $('bhfJuniorWear').value=r&&r.juniorCombinedWear!==''?r.juniorCombinedWear:legacyWear;
+  $('bhfSeniorFee').value=r&&r.seniorBoardingHouseFee!==''?r.seniorBoardingHouseFee:(r&&r.boardingHouseFee!==''?r.boardingHouseFee:'');
+  $('bhfSeniorWear').value=r&&r.seniorCombinedWear!==''?r.seniorCombinedWear:legacyWear;
   status.textContent=r?(r.published?'Published to parent and student portals.':'Saved but not published.'):'No fees saved for this session and term.';
  }catch(e){status.textContent=e.message||'Unable to load boarding fees.';}
 }
 async function saveFees(){
  const year=$('bhfYear').value.trim(),term=$('bhfTerm').value;
  if(!year)return toast('Enter an academic session.','err');
- const payload={academicYear:year,term,boardingHouseFee:$('bhfBoarding').value,boardingHouseWear:$('bhfWear').value,churchWear:$('bhfChurch').value};
+ const payload={academicYear:year,term,juniorBoardingHouseFee:$('bhfJuniorFee').value,juniorCombinedWear:$('bhfJuniorWear').value,seniorBoardingHouseFee:$('bhfSeniorFee').value,seniorCombinedWear:$('bhfSeniorWear').value};
  try{const r=await api('adminSaveBoardingHouseFees',payload);toast('Boarding fees saved. '+(r.published?'The published values have been updated.':'The fees are not published yet.'),'ok');await loadSelected();await loadRecords();}
  catch(e){toast(e.message||'Unable to save boarding fees.','err');}
 }
@@ -86,18 +82,18 @@ async function loadRecords(){
  const box=$('bhfRecords');if(!box)return;box.innerHTML='<div class="empty">Loading…</div>';
  try{
   const rows=await api('adminGetBoardingHouseFees',{});
-  box.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Academic Session</th><th>Term</th><th>Boarding House Fee</th><th>Boarding House Wear</th><th>Church Wear</th><th>Status</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.academicYear)+'</td><td>'+safe(termLabel(r.term))+'</td><td>'+ (r.boardingHouseFee===''?'—':money(r.boardingHouseFee))+'</td><td>'+(r.boardingHouseWear===''?'—':money(r.boardingHouseWear))+'</td><td>'+(r.churchWear===''?'—':money(r.churchWear))+'</td><td><strong style="color:'+(r.published?'#15803d':'#b45309')+'">'+(r.published?'Published':'Unpublished')+'</strong></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No boarding fees have been saved yet.</div>';
+  box.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Academic Session</th><th>Term</th><th>Junior Boarding Fee</th><th>Junior Combined Wear</th><th>Senior Boarding Fee</th><th>Senior Combined Wear</th><th>Status</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.academicYear)+'</td><td>'+safe(termLabel(r.term))+'</td><td>'+(r.juniorBoardingHouseFee===''?'—':money(r.juniorBoardingHouseFee))+'</td><td>'+(r.juniorCombinedWear===''?'—':money(r.juniorCombinedWear))+'</td><td>'+(r.seniorBoardingHouseFee===''?'—':money(r.seniorBoardingHouseFee))+'</td><td>'+(r.seniorCombinedWear===''?'—':money(r.seniorCombinedWear))+'</td><td><strong style="color:'+(r.published?'#15803d':'#b45309')+'">'+(r.published?'Published':'Unpublished')+'</strong></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No boarding fees have been saved yet.</div>';
  }catch(e){box.textContent=e.message||'Unable to load saved records.';}
 }
-async function loadPublishedFees(year,term,targetId){
+async function loadPublishedFees(year,term,targetId,className){
  const box=$(targetId);if(!box)return;
  if(!year||!term){box.innerHTML='<div class="sub">Select an academic session and term to view published optional boarding fees.</div>';return;}
  box.innerHTML='<div class="sub">Loading published boarding fees…</div>';
  try{
-  const d=await api('parentGetPublishedBoardingHouseFees',{academicYear:year,term});
+  const d=await api('parentGetPublishedBoardingHouseFees',{academicYear:year,term,className:className||''});
   if(!d.published){box.innerHTML='<div class="sub">Boarding house fees have not been published for '+safe(termLabel(term))+' · '+safe(year)+'. Please contact the school for information.</div>';return;}
   const rows=d.fees||[];
-  box.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Student Category</th><th style="text-align:right">Published Fee</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+safe(x.category)+'</td><td style="text-align:right;font-weight:800">'+money(x.amount)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="sub">No fee amounts have been entered for this session and term. Please contact the school.</div>';
+  box.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Optional Boarding Charge</th><th style="text-align:right">Published Amount</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+safe(x.category)+'</td><td style="text-align:right;font-weight:800">'+money(x.amount)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="sub">No fee amounts have been entered for this class, session and term. Please contact the school.</div>';
  }catch(e){box.innerHTML='<div class="sub">Published boarding fees could not be loaded: '+safe(e.message)+'</div>';}
 }
 function parentCardMarkup(){return '<section class="card" id="gtmcParentBoardingFees" style="margin:0 0 18px;border:1px solid #d6e3f1;border-left:5px solid #0756a8;border-radius:14px;background:#f8fbff;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#0756a8">Optional Boarding House Fees</h2><span class="badge">OPTIONAL</span></div><p class="sub" style="margin:8px 0 12px">For information only · No selection required.</p><div id="gtmcParentBoardingFeesRows" class="sub">Choose an academic session and term to view published fees.</div><p class="sub" style="margin-top:12px;font-weight:700">Interested parents should contact the school. No application or payment can be made through this card.</p></section>';}
@@ -110,7 +106,8 @@ function installParentCard(){
 async function refreshParentCard(){
  installParentCard();
  const year=$('pFeeYear')&&$('pFeeYear').value.trim(),term=$('pFeeTerm')&&$('pFeeTerm').value;
- await loadPublishedFees(year,term,'gtmcParentBoardingFeesRows');
+ const idx=$('pWard')?$('pWard').value:'',ward=window.__WARDS&&idx!==''?window.__WARDS[Number(idx)]:null;
+ await loadPublishedFees(year,term,'gtmcParentBoardingFeesRows',ward&&ward.className||'');
 }
 function installStudentCard(){
  const panel=document.querySelector('[data-panel="results"]');
@@ -118,9 +115,9 @@ function installStudentCard(){
  const html='<section class="card" id="gtmcStudentBoardingFees" style="margin-top:18px;border:1px solid #d6e3f1;border-left:5px solid #0756a8;border-radius:14px;background:#f8fbff;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#0756a8">Optional Boarding House Fees</h2><span class="badge">OPTIONAL</span></div><p class="sub" style="margin:8px 0 12px">For information only · No selection required.</p><div id="gtmcStudentBoardingFeesRows" class="sub">Loading published fees…</div><p class="sub" style="margin-top:12px;font-weight:700">Interested parents should contact the school. No selection or payment is available here.</p></section>';
  const result=$('studentBox');if(result)result.insertAdjacentHTML('afterend',html);else panel.insertAdjacentHTML('beforeend',html);
 }
-function refreshStudentCard(){installStudentCard();loadPublishedFees($('studentYear')&&$('studentYear').value.trim(),$('studentTerm')&&$('studentTerm').value,'gtmcStudentBoardingFeesRows');}
+function refreshStudentCard(){installStudentCard();loadPublishedFees($('studentYear')&&$('studentYear').value.trim(),$('studentTerm')&&$('studentTerm').value,'gtmcStudentBoardingFeesRows',typeof S!=='undefined'&&S.user?S.user.class:'');}
 const oldParentFees=window.parentLoadFees;
-if(typeof oldParentFees==='function')window.parentLoadFees=async function(){const r=await oldParentFees.apply(this,arguments);await refreshParentCard();return r;};
+if(typeof oldParentFees==='function')window.parentLoadFees=async function(){const idx=$('pWard')?$('pWard').value:'',ward=window.__WARDS&&idx!==''?window.__WARDS[Number(idx)]:null;window.__GTMC_BOARDING_CLASS=ward&&ward.className||'';const r=await oldParentFees.apply(this,arguments);await refreshParentCard();return r;};
 const oldRenderStudent=window.renderStudent;
 if(typeof oldRenderStudent==='function')window.renderStudent=function(){const r=oldRenderStudent.apply(this,arguments);refreshStudentCard();const y=$('studentYear'),t=$('studentTerm');if(y)y.addEventListener('change',refreshStudentCard);if(t)t.addEventListener('change',refreshStudentCard);return r;};
 const oldRenderAdmin=window.renderAdmin;
