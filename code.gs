@@ -16,7 +16,7 @@
 const SHEET_ID = '1ijAtsR96Z3UzB9sa1c5vE9Ks6jBvaNiT1m6dH9zHX34';
 const SESSION_SECONDS = 6 * 60 * 60;
 // Release identifier shown by the Apps Script health endpoint.
-const GTMC_APP_VERSION = '14.4.0';
+const GTMC_APP_VERSION = '14.5.0';
 const ADMIN_EMAILS = ['admin@school.com'];
 
 /* ============ CLASS LIST ============ */
@@ -6283,6 +6283,7 @@ function adminSetBoardingHouseFeesPublication_(p,token) {
   gtmcValidatePeriod_(year,term);
   const sh=getSheet('BoardingHouseFees'),rows=sheetToObjects(sh);
   for(let i=0;i<rows.length;i++)if(String(rows[i].academic_year)===year&&String(rows[i].term)===term){
+    if(publish&&[rows[i].boarding_house_fee,rows[i].boarding_house_wear,rows[i].church_wear].every(function(v){return v===''||v===null||v===undefined;}))throw new Error('Enter at least one boarding fee amount before publishing.');
     const row=i+2,now=new Date();
     sh.getRange(row,6).setValue(publish);
     sh.getRange(row,7).setValue(publish?now:'');
