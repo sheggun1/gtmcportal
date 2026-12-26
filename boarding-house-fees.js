@@ -22,11 +22,20 @@ function addAdminPanel(){
       <div><label for="bhfYear">Academic Session</label><input id="bhfYear" value="2026/2027" placeholder="e.g. 2026/2027"></div>
       <div><label for="bhfTerm">Term</label><select id="bhfTerm"><option value="Term1">First Term</option><option value="Term2">Second Term</option><option value="Term3">Third Term</option></select></div>
      </div>
-     <div class="sub" style="margin:12px 0">Enter only the amounts approved by the school. Leave a field blank if that fee does not apply.</div>
-     <div class="grid cols-3">
-      <div><label for="bhfBoarding">Boarding House Fee (₦)</label><input id="bhfBoarding" type="number" min="0" step=".01" placeholder="Enter amount"></div>
-      <div><label for="bhfWear">Boarding House Wear (₦)</label><input id="bhfWear" type="number" min="0" step=".01" placeholder="Enter amount"></div>
-      <div><label for="bhfChurch">Church Wear (₦)</label><input id="bhfChurch" type="number" min="0" step=".01" placeholder="Enter amount"></div>
+     <div class="sub" style="margin:12px 0">Enter the approved amounts for each category. Boarding House Fee is shown under both options; Boarding House Wear and Church Wear apply only to new boarding students.</div>
+     <div class="card" style="margin:12px 0;border:1px solid #d6e3f1">
+      <h2 style="margin:0 0 8px">OPTION 1 — OLD BOARDING STUDENTS</h2>
+      <p class="sub" style="margin:0 0 12px">Existing boarding students pay the Boarding House Fee only.</p>
+      <div style="max-width:420px"><label for="bhfBoarding">Boarding House Fee (₦)</label><input id="bhfBoarding" type="number" min="0" step=".01" placeholder="Enter amount"></div>
+     </div>
+     <div class="card" style="margin:12px 0;border:1px solid #d6e3f1">
+      <h2 style="margin:0 0 8px">OPTION 2 — NEW BOARDING STUDENTS</h2>
+      <p class="sub" style="margin:0 0 12px">New boarding students pay the Boarding House Fee, plus the following new-student items.</p>
+      <div class="grid cols-2">
+       <div><label>Boarding House Fee (₦)</label><input type="text" value="Same amount as Option 1" disabled></div>
+       <div><label for="bhfWear">Boarding House Wear (₦)</label><input id="bhfWear" type="number" min="0" step=".01" placeholder="Enter amount"></div>
+       <div><label for="bhfChurch">Church Wear (₦)</label><input id="bhfChurch" type="number" min="0" step=".01" placeholder="Enter amount"></div>
+      </div>
      </div>
      <div class="row" style="gap:9px;flex-wrap:wrap;margin-top:16px">
       <button class="ok" id="bhfSave">Save Fees</button>
