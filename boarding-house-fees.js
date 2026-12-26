@@ -5,7 +5,7 @@ const money=v=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',mi
 const termLabel=v=>({Term1:'First Term',Term2:'Second Term',Term3:'Third Term'}[v]||v);
 const safe=v=>typeof esc==='function'?esc(v==null?'':String(v)):String(v==null?'':v);
 
-function adminAllowed(){return !!(window.S&&S.user&&typeof hasRole==='function'&&hasRole('admin'));}
+function adminAllowed(){return !!(typeof S!=='undefined'&&S.user&&typeof hasRole==='function'&&hasRole('admin'));}
 function addAdminPanel(){
  if(!adminAllowed()||!$('main')||!$('sidebar'))return;
  const side=$('sidebar'),main=$('main');
