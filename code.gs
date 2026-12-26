@@ -171,7 +171,7 @@ function route(action, p) {
     if (hasRole_(sessionUser, 'parent') && [
       'recordPWAInstall','sessionActivity','me','parentGetWards','parentGetResult','parentAskResultAI','parentGetDebts',
       'parentGetAnnouncements','parentGetTestBreakdown','getDomainSettings',
-      'parentSubmitEnquiry','parentGetEnquiries','parentSaveMyWhatsApp','parentGetWhatsAppContext','parentGetFeeStatement','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','recordPortalActivity','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
+      'parentSubmitEnquiry','parentGetEnquiries','parentSaveMyWhatsApp','parentGetWhatsAppContext','parentGetFeeStatement','parentGetPublishedBoardingHouseFees','parentGetBusRouteOptions','parentSaveBusRoutes','recordResultDownload','recordPortalActivity','parentSubmitPaymentNotification','parentGetPaymentNotifications','libraryList','getFeatureFlags','getMyNotifications','markNotificationRead','submitPasswordChangeRequest'
     ].indexOf(action) === -1) {
       throw new Error('Permission denied for parent account.');
     }
@@ -367,6 +367,10 @@ function route(action, p) {
     case 'adminGetFeeOverview': return adminGetFeeOverview(p, p.token);
     case 'adminGetFeeReceipt': return adminGetFeeReceipt(p, p.token);
     case 'parentGetFeeStatement': return parentGetFeeStatement(p, p.token);
+    case 'adminGetBoardingHouseFees': return adminGetBoardingHouseFees_(p,p.token);
+    case 'adminSaveBoardingHouseFees': return adminSaveBoardingHouseFees_(p,p.token);
+    case 'adminSetBoardingHouseFeesPublication': return adminSetBoardingHouseFeesPublication_(p,p.token);
+    case 'parentGetPublishedBoardingHouseFees': return parentGetPublishedBoardingHouseFees_(p,p.token);
     case 'parentGetBusRouteOptions': return parentGetBusRouteOptions(p, p.token);
     case 'parentSaveBusRoutes': return parentSaveBusRoutes(p, p.token);
 
@@ -5991,7 +5995,8 @@ function gtmcEnsureModuleSheets_() {
     FeeReceipts: ['receipt_no','payment_id','student_id','student_name','class','academic_year','term','amount','allocated_category','payment_method','reference','issued_at','issued_by','status'],
     FinancialSettings: ['key','value','updated_at','updated_by'],
     PaymentNotifications: ['id','parent_email','parent_name','student_id','student_name','class','academic_year','term','fee_category','payment_date','payment_time','amount','sender_name','reference','note','status','reply','replied_by','replied_at','created_at','updated_at','ledger_payment_id'],
-    LibraryResources: ['id','title','author','subject','class','category','url','description','active','created_at','created_by','updated_at','updated_by']
+    LibraryResources: ['id','title','author','subject','class','category','url','description','active','created_at','created_by','updated_at','updated_by'],
+    BoardingHouseFees: ['academic_year','term','boarding_house_fee','boarding_house_wear','church_wear','published','published_at','published_by','updated_at','updated_by']
   };
   Object.keys(schemas).forEach(function(name) {
     let sh = ss.getSheetByName(name);
@@ -6234,6 +6239,75 @@ function parentGetFeeStatement(p, token) {
   if(!sid||!cn) throw new Error('Student and class are required.'); gtmcValidatePeriod_(year,term); portalAssertLinkedParent_(parent,cn,sid);
   const student=gtmcStudent_(sid,cn), s=gtmcFinancialRows_(sid,cn,year,term);
   return {student:student,academicYear:year,term:term,lines:s.lines,totalDue:s.totalDue,totalPaid:s.totalPaid,balance:s.balance,payments:s.payments.map(function(x){return {receipt_no:x.receipt_no,amount:x.amount,allocated_category:x.allocated_category,recorded_at:x.recorded_at,status:x.status};})};
+}
+
+/* ============ OPTIONAL BOARDING HOUSE FEES (SEPARATE FROM SCHOOL BILL) ============ */
+function gtmcOptionalFeeAmount_(value,label) {
+  if(value===undefined||value===null||String(value).trim()==='') return '';
+  return gtmcMoney_(value,label);
+}
+function adminGetBoardingHouseFees_(p,token) {
+  requireRole(token,['admin']);
+  gtmcEnsureModuleSheets_();
+  const year=String(p.academicYear||'').trim(),term=String(p.term||'').trim();
+  return sheetToObjects(getSheet('BoardingHouseFees')).filter(function(r){
+    return (!year||String(r.academic_year)===year)&&(!term||String(r.term)===term);
+  }).map(function(r){return {
+    academicYear:String(r.academic_year||''),term:String(r.term||''),
+    boardingHouseFee:r.boarding_house_fee===''?'':Number(r.boarding_house_fee||0),
+    boardingHouseWear:r.boarding_house_wear===''?'':Number(r.boarding_house_wear||0),
+    churchWear:r.church_wear===''?'':Number(r.church_wear||0),
+    published:gtmcBool_(r.published),publishedAt:r.published_at||'',publishedBy:String(r.published_by||'')
+  };});
+}
+function adminSaveBoardingHouseFees_(p,token) {
+  const user=requireRole(token,['admin']);gtmcEnsureModuleSheets_();
+  const year=String(p.academicYear||'').trim(),term=String(p.term||'').trim();
+  gtmcValidatePeriod_(year,term);
+  const values={
+    boarding_house_fee:gtmcOptionalFeeAmount_(p.boardingHouseFee,'Boarding House Fee'),
+    boarding_house_wear:gtmcOptionalFeeAmount_(p.boardingHouseWear,'Boarding House Wear'),
+    church_wear:gtmcOptionalFeeAmount_(p.churchWear,'Church Wear')
+  };
+  const sh=getSheet('BoardingHouseFees'),rows=sheetToObjects(sh);let row=-1,existing=null;
+  for(let i=0;i<rows.length;i++)if(String(rows[i].academic_year)===year&&String(rows[i].term)===term){row=i+2;existing=rows[i];break;}
+  const published=existing?gtmcBool_(existing.published):false,now=new Date();
+  const record=[year,term,values.boarding_house_fee,values.boarding_house_wear,values.church_wear,published,existing?existing.published_at:'',existing?existing.published_by:'',now,user.email];
+  if(row>0)sh.getRange(row,1,1,record.length).setValues([record]);else sh.appendRow(record);
+  logAudit(user.email,'adminSaveBoardingHouseFees',{academicYear:year,term:term,published:published});
+  return {success:true,published:published};
+}
+function adminSetBoardingHouseFeesPublication_(p,token) {
+  const user=requireRole(token,['admin']);gtmcEnsureModuleSheets_();
+  const year=String(p.academicYear||'').trim(),term=String(p.term||'').trim(),publish=gtmcBool_(p.published);
+  gtmcValidatePeriod_(year,term);
+  const sh=getSheet('BoardingHouseFees'),rows=sheetToObjects(sh);
+  for(let i=0;i<rows.length;i++)if(String(rows[i].academic_year)===year&&String(rows[i].term)===term){
+    const row=i+2,now=new Date();
+    sh.getRange(row,6).setValue(publish);
+    sh.getRange(row,7).setValue(publish?now:'');
+    sh.getRange(row,8).setValue(publish?user.email:'');
+    sh.getRange(row,9).setValue(now);sh.getRange(row,10).setValue(user.email);
+    logAudit(user.email,publish?'adminPublishBoardingHouseFees':'adminUnpublishBoardingHouseFees',{academicYear:year,term:term});
+    return {success:true,published:publish};
+  }
+  throw new Error('Save the boarding fees before publishing them.');
+}
+function parentGetPublishedBoardingHouseFees_(p,token) {
+  const user=requireRole(token,['parent','student']);
+  const year=String(p.academicYear||'').trim(),term=String(p.term||'').trim();
+  gtmcValidatePeriod_(year,term);gtmcEnsureModuleSheets_();
+  const rows=sheetToObjects(getSheet('BoardingHouseFees'));
+  const r=rows.find(function(x){return String(x.academic_year)===year&&String(x.term)===term&&gtmcBool_(x.published);});
+  if(!r)return {published:false,academicYear:year,term:term,fees:[]};
+  const fees=[];
+  if(r.boarding_house_fee!==''&&r.boarding_house_fee!==null&&r.boarding_house_fee!==undefined){
+    fees.push({category:'Old boarding students — Boarding House Fee',amount:Number(r.boarding_house_fee)||0});
+    fees.push({category:'New boarding students — Boarding House Fee',amount:Number(r.boarding_house_fee)||0});
+  }
+  if(r.boarding_house_wear!==''&&r.boarding_house_wear!==null&&r.boarding_house_wear!==undefined)fees.push({category:'New boarding students — Boarding House Wear',amount:Number(r.boarding_house_wear)||0});
+  if(r.church_wear!==''&&r.church_wear!==null&&r.church_wear!==undefined)fees.push({category:'New boarding students — Church Wear',amount:Number(r.church_wear)||0});
+  return {published:true,academicYear:year,term:term,fees:fees};
 }
 
 function leadershipBandCounts_() {
