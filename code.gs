@@ -6277,7 +6277,7 @@ function adminSaveBoardingHouseFees_(p,token) {
   const sh=getSheet('BoardingHouseFees'),rows=sheetToObjects(sh);let row=-1,existing=null;
   for(let i=0;i<rows.length;i++)if(String(rows[i].academic_year)===year&&String(rows[i].term)===term){row=i+2;existing=rows[i];break;}
   const published=existing?gtmcBool_(existing.published):false,now=new Date();
-  const record=[year,term,existing?existing.boarding_house_fee:'',existing?existing.boarding_house_wear:'',existing?existing.church_wear:'',published,existing?existing.published_at:'',existing?existing.published_by:'',now,user.email,values.junior_boarding_house_fee,values.junior_combined_wear,values.senior_boarding_house_fee,values.senior_combined_wear];
+  const record=[year,term,'','','',published,existing?existing.published_at:'',existing?existing.published_by:'',now,user.email,values.junior_boarding_house_fee,values.junior_combined_wear,values.senior_boarding_house_fee,values.senior_combined_wear];
   if(row>0)sh.getRange(row,1,1,record.length).setValues([record]);else sh.appendRow(record);
   logAudit(user.email,'adminSaveBoardingHouseFees',{academicYear:year,term:term,published:published});
   return {success:true,published:published};
