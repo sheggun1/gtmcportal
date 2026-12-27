@@ -31,7 +31,7 @@ The portal adapter must expose narrowly scoped read-only operations only:
 - Return school-level admission, boarding and bus information.
 - Never expose staff/admin functions, raw sheets, or write operations to the voice agent.
 
-The exact Apps Script operation names and sheet columns must be confirmed against the current live backend before implementing the adapter.
+Verified in the current `code.gs`: the portal already exposes `parentGetFeeStatement`, `parentGetResult`, `parentGetWards`, `parentGetDebts`, and `parentGetPublishedBoardingHouseFees`. The first two are parent-session protected: they call `requireRole(token, ['parent'])` and enforce the linked-parent/student relationship. `parentGetResult` also checks the publication state before returning a result. These are not public IVR endpoints and cannot safely be called with only an admission number. The IVR therefore needs a small, additive service-to-service Apps Script action protected by a separate high-entropy secret and strict read-only allowlist; it must not weaken or alter the existing parent actions. Before that addition, inspect the exact parent-account and student-link fields to choose the second verification factor.
 
 ## AI conversation rules
 
