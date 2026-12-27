@@ -5338,14 +5338,6 @@ async function renderParent() {
           <div id="pFeeTopAmount" class="gtmc-fee-summary-amount-value">Loading fee…</div>
           <div class="gtmc-fee-summary-amount-note" id="pFeeTopClassNote">This is the approved school bill payable by each student in the selected class for the selected term.</div>
         </div>
-        <div class="gtmc-fee-summary-bus">
-          <div class="gtmc-fee-summary-bus-head"><span aria-hidden="true">🚌</span><div><strong>Optional Bus Fees</strong><small>For information only · No selection required</small></div></div>
-          <div class="gtmc-fee-summary-bus-routes">
-            <div><span>Long Route</span><strong id="pFeeTopLongBus">Loading…</strong></div>
-            <div><span>Short Route</span><strong id="pFeeTopShortBus">Loading…</strong></div>
-          </div>
-          <div class="gtmc-fee-summary-bus-total">Bus transportation is optional. <strong>Contact the school to arrange service.</strong></div>
-        </div>
       </div>
       <div class="gtmc-fee-controls">
         <div class="gtmc-fee-controls-heading"><span class="gtmc-fee-icon" aria-hidden="true">⚙️</span><div><h2>My Child’s Bill</h2><p>View the bill breakdown, payments and outstanding balance for your child.</p></div></div>
@@ -5355,6 +5347,16 @@ async function renderParent() {
         </div>
       </div>
       
+      <section class="card" id="gtmcParentBoardingFees" style="margin:0 0 18px;border:1px solid #b8d8f5;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#eaf4ff 0%,#f4f0ff 52%,#fff7e8 100%);padding:0;box-shadow:0 5px 18px rgba(7,86,168,.10)">
+        <div style="padding:17px 18px;background:linear-gradient(110deg,#0756a8,#2869c7 58%,#6553b8);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:11px"><span aria-hidden="true" style="width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:24px">🏠</span><div><h2 style="margin:0;color:#fff">Optional Boarding House Fees</h2><div style="font-size:12px;opacity:.9;margin-top:3px">Boarding information and charges</div></div></div>
+          <span style="background:#fff;color:#0756a8;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:800;letter-spacing:.5px">OPTIONAL</span>
+        </div>
+        <div style="padding:16px 18px"><p class="sub" style="margin:0 0 12px;color:#344b68;font-weight:600">For information only · No selection required.</p>
+          <div id="gtmcParentBoardingFeesRows" class="sub" style="color:#253b58">Choose an academic session and term to view published fees.</div>
+          <p class="sub" style="margin:13px 0 0;padding:11px 12px;border-radius:10px;background:rgba(255,255,255,.72);color:#42536a;font-size:12px;font-weight:700">Interested parents should contact the school. No application or payment can be made through this card.</p>
+        </div>
+      </section>
       <div class="card" id="pBusRouteCard" style="border:1px solid #c7d8eb;border-radius:14px;background:#f8fbff;margin-bottom:18px">
         <h2>Optional Bus Transportation</h2>
         <p class="sub">The bus fees below are the school's published rates. They are the same for all students. This section is for display only; parents cannot select or change a route here.</p>
@@ -5370,12 +5372,6 @@ async function renderParent() {
         </div>
         <div id="pBusRouteSummary" class="portal-note" style="margin-top:14px">Bus transportation is optional. Contact the school for arrangements.</div>
       </div>
-      <section class="card" id="gtmcParentBoardingFees" style="margin:0 0 18px;border:1px solid #d6e3f1;border-left:5px solid #0756a8;border-radius:14px;background:#f8fbff;padding:18px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#0756a8">Optional Boarding House Fees</h2><span class="badge">OPTIONAL</span></div>
-        <p class="sub" style="margin:8px 0 12px">For information only · No selection required.</p>
-        <div id="gtmcParentBoardingFeesRows" class="sub">Choose an academic session and term to view published fees.</div>
-        <p class="sub" style="margin-top:12px;font-weight:700">Interested parents should contact the school. No application or payment can be made through this card.</p>
-      </section>
       <div id="pFeeStatementBox"><div class="empty">Choose a ward, academic year and term to view the fee statement.</div></div>
     </div>`;
 
