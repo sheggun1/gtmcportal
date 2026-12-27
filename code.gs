@@ -6307,18 +6307,15 @@ function parentGetPublishedBoardingHouseFees_(p,token) {
   if(!level)throw new Error('The student class is required to identify Junior or Senior boarding.');
   const r=sheetToObjects(getSheet('BoardingHouseFees')).find(function(x){return String(x.academic_year)===year&&String(x.term)===term&&gtmcBool_(x.published);});
   if(!r)return {published:false,academicYear:year,term:term,level:level,fees:[]};
-  const fee=r[level+'_boarding_house_fee'],wear=r[level+'_combined_wear'];
+  let fee=r[level+'_boarding_house_fee'],wear=r[level+'_combined_wear'];
   const hasNew=[r.junior_boarding_house_fee,r.junior_combined_wear,r.senior_boarding_house_fee,r.senior_combined_wear].some(function(v){return v!==''&&v!==null&&v!==undefined;});
-  const fees=[],label=level==='junior'?'Junior':'Senior';
-  if(hasNew){
-    if(fee!==''&&fee!==null&&fee!==undefined)fees.push({category:label+' Boarding House Fee',amount:Number(fee)||0});
-    if(wear!==''&&wear!==null&&wear!==undefined)fees.push({category:label+' Combined Boarding House Wear and Church Wear',amount:Number(wear)||0});
-  }else{
-    if(r.boarding_house_fee!==''&&r.boarding_house_fee!==null&&r.boarding_house_fee!==undefined)fees.push({category:label+' Boarding House Fee',amount:Number(r.boarding_house_fee)||0});
-    const legacyWear=(Number(r.boarding_house_wear)||0)+(Number(r.church_wear)||0);
-    if(legacyWear)fees.push({category:label+' Combined Boarding House Wear and Church Wear',amount:legacyWear});
-  }
-  return {published:true,academicYear:year,term:term,level:level,fees:fees};
+  if(!hasNew){fee=r.boarding_house_fee;wear=(Number(r.boarding_house_wear)||0)+(Number(r.church_wear)||0);}
+  fee=fee===''||fee===null||fee===undefined?null:(Number(fee)||0);
+  wear=wear===''||wear===null||wear===undefined?null:(Number(wear)||0);
+  const fees=[];
+  if(fee!==null)fees.push({category:'Boarding House Fee',amount:fee});
+  if(wear!==null)fees.push({category:'Boarding House Wear + Church Wear',amount:wear});
+  return {published:true,academicYear:year,term:term,level:level,boardingHouseFee:fee,combinedWear:wear,fees:fees};
 }
 
 function leadershipBandCounts_() {
