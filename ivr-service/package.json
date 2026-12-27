@@ -1,0 +1,12 @@
+{
+  "name": "gtmc-ivr-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated IVR service for Greater Tomorrow Model College",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "twilio": "^5.5.0"
+  }
+}
