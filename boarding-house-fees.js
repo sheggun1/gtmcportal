@@ -92,7 +92,11 @@ async function loadPublishedFees(year,term,targetId,className){
  try{
   const d=await api('parentGetPublishedBoardingHouseFees',{academicYear:year,term,className:className||''});
   if(!d.published){box.innerHTML='<div class="sub">Boarding house fees have not been published for '+safe(termLabel(term))+' · '+safe(year)+'. Please contact the school for information.</div>';return;}
-  const fee=d.boardingHouseFee,wear=d.combinedWear;
+  const rows=Array.isArray(d.fees)?d.fees:[];
+  const feeRow=rows.find(x=>/boarding house fee/i.test(String(x.category||'')));
+  const wearRow=rows.find(x=>/boarding house wear|church wear/i.test(String(x.category||'')));
+  const fee=d.boardingHouseFee!==undefined?d.boardingHouseFee:(feeRow?feeRow.amount:null);
+  const wear=d.combinedWear!==undefined?d.combinedWear:(wearRow?wearRow.amount:null);
   const shown=v=>v===null||v===undefined||v===''?'—':money(v);
   const total=(Number(fee)||0)+(Number(wear)||0);
   const hasFee=fee!==null&&fee!==undefined&&fee!=='';
