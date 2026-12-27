@@ -608,6 +608,7 @@ button.btn-loading:after{content:"";position:absolute;right:12px;top:50%;width:1
 
 <div id="appView" class="app-layout" style="display:none">
   <header class="topbar">
+    <button type="button" class="gtmc-mobile-menu-btn" id="gtmcMobileMenuBtn" aria-label="Open navigation menu" aria-expanded="false" onclick="gtmcToggleMobileMenu()" style="display:none;background:#0756a8;color:#fff;border:1px solid #c6d5e5;border-radius:9px;width:42px;height:42px;padding:0;align-items:center;justify-content:center;font-size:23px;line-height:1;flex:0 0 42px">☰</button>
     <div class="brand">
       <div class="brand-logo" id="topLogo"><span>G</span></div>
       <div class="brand-text">
@@ -633,6 +634,25 @@ button.btn-loading:after{content:"";position:absolute;right:12px;top:50%;width:1
 <div id="toast" class="toast"></div>
 
 <script>
+function gtmcToggleMobileMenu(force){
+  const sidebar=document.getElementById('sidebar');
+  const button=document.getElementById('gtmcMobileMenuBtn');
+  if(!sidebar||!button)return;
+  const open=typeof force==='boolean'?force:!sidebar.classList.contains('gtmc-drawer-open');
+  sidebar.classList.toggle('gtmc-drawer-open',open);
+  button.setAttribute('aria-expanded',open?'true':'false');
+  button.setAttribute('aria-label',open?'Close navigation menu':'Open navigation menu');
+  button.textContent=open?'×':'☰';
+}
+document.addEventListener('click',function(event){
+  if(event.target&&event.target.closest&&event.target.closest('#sidebar .nav-item')){
+    gtmcToggleMobileMenu(false);
+  }
+});
+document.addEventListener('keydown',function(event){
+  if(event.key==='Escape')gtmcToggleMobileMenu(false);
+});
+
 /* ============================================================
    CONFIG
    ============================================================ */
@@ -7739,8 +7759,15 @@ body{background:var(--gtmc-bg)!important;color:var(--gtmc-ink)!important;font-fa
   #appView .gtmc-mobile-menu-btn{
     display:inline-flex!important;
     position:relative!important;
-    z-index:95!important;
+    z-index:2!important;
     flex:0 0 42px!important;
+  }
+  #appView .topbar{justify-content:flex-start!important;gap:12px!important}
+  #appView .topbar .brand{min-width:0!important;flex:1!important}
+  #appView .sidebar{
+    top:58px!important;
+    height:calc(100vh - 58px)!important;
+    height:calc(100dvh - 58px)!important;
   }
 }
 
